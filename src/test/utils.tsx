@@ -6,6 +6,7 @@ import { createQueryClient } from '../app/queryClient'
 import { SessionProvider } from '../auth/SessionProvider'
 import type { Role } from '../auth/role'
 import { tokenStore } from '../auth/tokenStore'
+import { todayBody } from '../screens/todayFixtures'
 
 export function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -126,9 +127,37 @@ export function stubApi(routes: Record<string, RouteHandler>) {
   return fetchFn
 }
 
+/**
+ * Stubs what a teacher's chrome asks for on every screen: Today (the teachers' home) and the
+ * pending count of the account menu (DI-94), both empty. For tests that do not care about them.
+ */
+export function stubTeacherHome() {
+  return stubApi({
+    'GET /api/v1/today': () => jsonResponse(200, todayBody([])),
+    'GET /api/v1/pending-items': () =>
+      jsonResponse(200, { total: 0, unrecordedBookings: { count: 0, items: [] } }),
+  })
+}
+
 /** The requests the stub received for one `METHOD /path`. */
 export function requestsTo(fetchFn: { mock: { calls: unknown[][] } }, key: string): Request[] {
   return (fetchFn.mock.calls as [Request][])
     .map(([request]) => request)
     .filter((request) => `${request.method} ${new URL(request.url).pathname}` === key)
 }
+
+/**
+ * Asserts the screen made no API call of its own. The account menu reads the pending count for
+ * the teachers (DI-94) on every screen, so that one call does not count.
+ */
+export function expectNoScreenCalls(
+  fetchFn: { mock: { calls: unknown[][] } },
+  /** Calls of the screen the test lands on, for example `GET /api/v1/today` after a redirect to Hoy. */
+  allowed: string[] = [],
+): void {
+  const calls = (fetchFn.mock.calls as [Request][])
+    .map(([request]) => `${request.method} ${new URL(request.url).pathname}`)
+    .filter((key) => key !== 'GET /api/v1/pending-items' && !allowed.includes(key))
+  expect(calls).toEqual([])
+}
+

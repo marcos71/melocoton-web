@@ -72,6 +72,18 @@ export function formatLessonDate(date: string): string {
   return `${SHORT_DAYS[isoWeekday - 1]} ${day} de ${SHORT_MONTHS[month - 1]}`
 }
 
+/** "jue 5 nov", for rows that already have the hours next to it. */
+export function formatCompactDate(date: string): string {
+  const { month, day, isoWeekday } = parts(date)
+  return `${(SHORT_DAYS[isoWeekday - 1] ?? '').toLowerCase()} ${day} ${SHORT_MONTHS[month - 1]}`
+}
+
+/** "jue 5 de noviembre", for the title of Hoy. */
+export function formatTodayDate(date: string): string {
+  const { month, day, isoWeekday } = parts(date)
+  return `${(SHORT_DAYS[isoWeekday - 1] ?? '').toLowerCase()} ${day} de ${MONTHS[month - 1]}`
+}
+
 /** "martes 24 de noviembre", for dialogs. */
 export function formatLongDate(date: string): string {
   const { month, day, isoWeekday } = parts(date)

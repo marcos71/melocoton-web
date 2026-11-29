@@ -91,3 +91,13 @@ describe('canUsePath: pieces', () => {
     expect(canUsePath('ASSISTANT_TEACHER', '/students/3')).toBe(false)
   })
 })
+
+describe('canUsePath: pending', () => {
+  it.each(['LEAD_TEACHER', 'ASSISTANT_TEACHER'] as const)('DI94_%sReachesPending', (role) => {
+    expect(canUsePath(role, '/pending')).toBe(true)
+  })
+
+  it('DI94_aStudentCannotUsePending', () => {
+    expect(canUsePath('STUDENT', '/pending')).toBe(false)
+  })
+})

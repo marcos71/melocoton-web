@@ -98,6 +98,11 @@ export async function callApi<T>(send: () => Promise<RawResult<T>>): Promise<T> 
   throw toApiError(result.response.status, result.error)
 }
 
+/** The call never arrived: nothing was applied, so what is on screen is still right. A timeout is not this case. */
+export function neverArrived(error: unknown): boolean {
+  return error instanceof ApiError && error.code === NETWORK_ERROR && error.reason !== 'timeout'
+}
+
 /** The text to show for any failure: the API message when there is one. */
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Ocurrió un error inesperado. Probá de nuevo.'

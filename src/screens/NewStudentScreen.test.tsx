@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { errorResponse, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
+import { errorResponse, expectNoScreenCalls, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
 import { luciaProfile } from '../test/students'
 
 const CREATE = 'POST /api/v1/students'
@@ -74,7 +74,7 @@ describe('NewStudentScreen', () => {
     expect(screen.getByRole('group', { name: 'Modalidad' })).toHaveAccessibleDescription(
       'Error: Elegí la modalidad.',
     )
-    expect(fetchFn).not.toHaveBeenCalled()
+    expectNoScreenCalls(fetchFn)
   })
 
   it('RF04_rejectsANameOfMoreThan80CharactersAndAnInvalidEmail', async () => {
@@ -90,7 +90,7 @@ describe('NewStudentScreen', () => {
 
     expect(screen.getByText('El nombre puede tener hasta 80 caracteres.')).toBeInTheDocument()
     expect(screen.getByText('Ingresá un email válido.')).toBeInTheDocument()
-    expect(fetchFn).not.toHaveBeenCalled()
+    expectNoScreenCalls(fetchFn)
   })
 
   it('RF04_aMonthlyStudentIsCreatedWithTrimmedValuesAndTheDateAndOpensItsProfile', async () => {
@@ -172,7 +172,7 @@ describe('NewStudentScreen', () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument()
     expect(screen.getByLabelText('Fecha de ingreso mensual')).toBeInvalid()
-    expect(fetchFn).not.toHaveBeenCalled()
+    expectNoScreenCalls(fetchFn)
   })
 
   it.each(['2026-11-01', '2026-12-20'])('DI58_theLimitsOfTheRangeAreAccepted_%s', async (value) => {

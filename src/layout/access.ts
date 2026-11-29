@@ -29,6 +29,9 @@ export const PIECE_PATHS = ['/pieces/new', '/pieces/:id', '/pieces/:id/edit'] as
 /** The teachers also void pieces (RF-56); a student never reaches that route. */
 export const TEACHER_PIECE_PATHS = [...PIECE_PATHS, '/pieces/:id/void'] as const
 
+/** Screens both teachers reach from the account menu (DI-94): the pending items. */
+export const TEACHER_PATHS = ['/pending'] as const
+
 export function homePath(role: Role): string {
   return TABS_BY_ROLE[role][0].path
 }
@@ -37,9 +40,16 @@ export function allowedPaths(role: Role): string[] {
   const tabs = TABS_BY_ROLE[role].map((tab) => tab.path)
   switch (role) {
     case 'LEAD_TEACHER':
-      return [...tabs, ...ADMIN_PATHS, ...STUDENT_PATHS, ...SLOT_PATHS, ...TEACHER_PIECE_PATHS]
+      return [
+        ...tabs,
+        ...ADMIN_PATHS,
+        ...STUDENT_PATHS,
+        ...SLOT_PATHS,
+        ...TEACHER_PIECE_PATHS,
+        ...TEACHER_PATHS,
+      ]
     case 'ASSISTANT_TEACHER':
-      return [...tabs, ...TEACHER_PIECE_PATHS]
+      return [...tabs, ...TEACHER_PIECE_PATHS, ...TEACHER_PATHS]
     case 'STUDENT':
       return [...tabs, ...PIECE_PATHS]
   }

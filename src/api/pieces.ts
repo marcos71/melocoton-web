@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query'
 import { z } from 'zod'
 import { apiClient, type ApiClient } from './client'
-import { ApiError, NETWORK_ERROR, callApi } from './errors'
+import { ApiError, callApi, neverArrived } from './errors'
 import type { PieceStatus } from './pieceTypes'
 import { dedupeById, refetchFromFirstPage } from './pagination'
 import type { components } from './schema'
@@ -240,11 +240,6 @@ export function useVoidPiece(id: number) {
     },
     onError: () => refreshPieces(queryClient),
   })
-}
-
-/** The call never arrived: nothing was applied, so the list on screen is still right. */
-function neverArrived(error: unknown): boolean {
-  return error instanceof ApiError && error.code === NETWORK_ERROR && error.reason !== 'timeout'
 }
 
 export function useBulkChangePieceStatus() {

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { usePendingItemsQuery } from '../api/pendingItems'
 import { ROLE_LABELS } from '../auth/role'
 import { useSession } from '../auth/session'
 import styles from './AccountMenu.module.css'
@@ -15,6 +16,8 @@ export function AccountMenu() {
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
+  const isTeacher = user !== null && user.role !== 'STUDENT'
+  const pending = usePendingItemsQuery({ enabled: isTeacher })
 
   useEffect(() => {
     if (!open) return
@@ -51,6 +54,11 @@ export function AccountMenu() {
       </button>
       <div id={panelId} className={styles.panel} hidden={!open}>
         <p className={styles.role}>{ROLE_LABELS[user.role]}</p>
+        {isTeacher && (
+          <Link className={styles.item} to="/pending" onClick={() => setOpen(false)}>
+            {pending.data ? `Pendientes (${pending.data.total})` : 'Pendientes'}
+          </Link>
+        )}
         {user.role === 'LEAD_TEACHER' && (
           <Link className={styles.item} to="/admin" onClick={() => setOpen(false)}>
             Ajustes

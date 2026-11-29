@@ -4,6 +4,8 @@ import {
   dayName,
   enrollmentLabel,
   formatDate,
+  formatCompactDate,
+  formatTodayDate,
   formatLessonDate,
   formatLongDate,
   formatSlot,
@@ -63,5 +65,17 @@ describe('format', () => {
   it('DI43_overbookedTextUsesTheSingularAndThePlural', () => {
     expect(overbookedText(1)).toBe('1 clase excedida')
     expect(overbookedText(3)).toBe('3 clases excedidas')
+  })
+})
+
+describe('formatCompactDate', () => {
+  it('DI94_writesTheShortWeekdayDayAndMonth', () => {
+    expect(formatCompactDate('2026-11-05')).toBe('jue 5 nov')
+  })
+})
+
+describe('formatTodayDate', () => {
+  it('CU05_writesTheShortWeekdayAndTheLongMonth', () => {
+    expect(formatTodayDate('2026-11-05')).toBe('jue 5 de noviembre')
   })
 })
