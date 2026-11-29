@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { actionErrorText, readErrorText } from '../api/actionErrors'
-import { ApiError } from '../api/errors'
+import { readErrorText } from '../api/actionErrors'
 import type { PieceStatus } from '../api/pieceTypes'
 import {
-  pieceConflictDetails,
   useChangePieceStatus,
   usePiecesQuery,
   type PieceFilters,
@@ -18,7 +16,8 @@ import { PieceStatusTag } from '../components/PieceStatusTag'
 import { QueryError } from '../components/QueryError'
 import { StatusFilter } from '../components/StatusFilter'
 import { StudentPicker } from '../components/StudentPicker'
-import { noticeFromState, type NoticeData } from '../lib/navState'
+import { noticeFromState } from '../lib/navState'
+import { advanceErrorNotice } from '../lib/pieceAdvance'
 import { PIECE_STATUSES, pieceStatusLabel, pieceStatusPlural } from '../lib/pieceStatus'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { PieceSelection, type NoticeRequest } from './PieceSelection'
@@ -37,8 +36,6 @@ const ORIGIN_OPTIONS = STATUS_OPTIONS.filter(
   (option) => option.value !== 'ALL' && option.value !== 'FINISHED',
 )
 const SKELETON_CARDS = [0, 1, 2]
-const CHANGE_TIMEOUT_TEXT =
-  'La API tardó demasiado. No sabemos si se guardó: revisá la pieza antes de intentar de nuevo.'
 
 /** An invalid value in the URL is ignored, so the API never gets a malformed filter. */
 function parseStatus(raw: string | null): UrlStatus {
@@ -50,26 +47,6 @@ function parseStudent(raw: string | null): number | null {
 }
 
 type ShownNotice = NoticeRequest & { id: number; focus: boolean }
-
-/** The error notice of an individual advance (6g). */
-function advanceErrorNotice(error: unknown, piece: PieceItem): NoticeData {
-  const conflicting = error instanceof ApiError ? pieceConflictDetails(error) : null
-  const voided =
-    (error instanceof ApiError && error.status === 404) ||
-    (conflicting?.some((entry) => entry.id === piece.id && entry.reason === 'VOIDED') ?? false)
-  if (voided) {
-    return { kind: 'error', text: `No se aplicó el cambio. ${piece.name} fue anulada mientras tanto.` }
-  }
-  const changed =
-    error instanceof ApiError && (error.code === 'status_conflict' || error.code === 'invalid_transition')
-  if (changed) {
-    return {
-      kind: 'error',
-      text: `No se aplicó el cambio. Alguien cambió ${piece.name} mientras tanto. Actualizamos la lista: revisá su estado y volvé a intentar.`,
-    }
-  }
-  return { kind: 'error', text: actionErrorText(error, { onTimeout: CHANGE_TIMEOUT_TEXT }) }
-}
 
 function emptyFilterText(studentName: string | null, status: UrlStatus): string {
   const plural = status === 'ALL' ? null : pieceStatusPlural(status).toLowerCase()

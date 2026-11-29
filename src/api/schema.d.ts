@@ -130,6 +130,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bookings/{id}/late-attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the attendance of an unrecorded booking afterwards (DI-106)
+         * @description Only for a booking that is unrecorded (persisted, or after 23:59 of its day, DI-97) with a lesson in the last 30 days. One mark, final: it cannot be corrected. Ausente on a fixed booking leaves it recoverable, as on the day of the lesson.
+         */
+        post: operations["recordLateAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}/record-attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark or correct the attendance of a booking (CU-18, RF-49, D-02, D-12, D-15)
+         * @description Only on the day of the lesson, until 23:59. Presente only once the lesson has started. Ausente on a fixed booking leaves it recoverable; on a drop-in or make-up it is final. Sending the mark the booking already has changes nothing.
+         */
+        post: operations["recordAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -141,6 +181,26 @@ export interface paths {
         get: operations["health"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/close-attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the attendance of the lessons whose day is over (CU-18, RF-59, RN-21)
+         * @description Every scheduled booking with a lesson date on or before the last closed day (today from 23:59, yesterday before) becomes unrecorded. Idempotent: a second run changes nothing.
+         */
+        post: operations["closeAttendance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -159,6 +219,26 @@ export interface paths {
          * @description One lesson per date in the range that falls on the weekday of each active slot (or of slotId only; an inactive slot has none), sorted by date and start time. The range is inclusive and at most 3 months long.
          */
         get: operations["listLessons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pending-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending items: bookings without recorded attendance (DI-94, DI-95)
+         * @description The lessons of the last 30 days whose attendance was never recorded, newest first, with the total for the Pendientes badge. Both teachers get the students' phone (D-29).
+         */
+        get: operations["listPendingItems"];
         put?: never;
         post?: never;
         delete?: never;
@@ -487,6 +567,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today's lessons with their bookings and pieces (CU-05, RF-41, RF-42, RF-43)
+         * @description Every active slot of today's weekday with its bookings by student name, the attendance marks each one still allows and the students' active pieces. With no lesson today, nextLesson is the next one. Both teachers get the students' phone (D-29).
+         */
+        get: operations["getToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -521,6 +621,9 @@ export interface components {
             id: number;
             name: string;
             phone: string;
+        };
+        AttendanceResponse: {
+            booking: components["schemas"]["BookingResponse"];
         };
         BookDropInClassRequest: {
             /**
@@ -679,6 +782,20 @@ export interface components {
             /** @enum {string} */
             status: "UP" | "DOWN";
         };
+        JobRunResponse: {
+            /**
+             * Format: int32
+             * @description How many rows the run changed; 0 when there was nothing left to do
+             */
+            affected: number;
+            /** @example close-attendance */
+            job: string;
+            /**
+             * Format: date-time
+             * @description When the run happened, in UTC
+             */
+            ranAt: string;
+        };
         LessonResponse: {
             /**
              * Format: int32
@@ -784,6 +901,25 @@ export interface components {
             /** @description Pass as cursor to get the next page; null on the last page */
             nextCursor?: string | null;
         };
+        NextLessonResponse: {
+            /**
+             * @description HH:mm
+             * @example 20:00
+             */
+            endTime: string;
+            /**
+             * Format: date
+             * @example 2026-12-03
+             */
+            lessonDate: string;
+            /** Format: int64 */
+            slotId: number;
+            /**
+             * @description HH:mm
+             * @example 18:00
+             */
+            startTime: string;
+        };
         OverbookedLessonResponse: {
             /** Format: int32 */
             capacity: number;
@@ -794,6 +930,14 @@ export interface components {
         };
         PasswordResetRequest: {
             email: string;
+        };
+        PendingItemsResponse: {
+            /**
+             * Format: int32
+             * @description Sum of the counts of the groups present; the number of the Pendientes badge
+             */
+            total: number;
+            unrecordedBookings: components["schemas"]["UnrecordedBookingsGroup"];
         };
         PieceConflictDetails: {
             pieces: components["schemas"]["ConflictingPiece"][];
@@ -875,6 +1019,10 @@ export interface components {
             id: number;
             name: string;
         };
+        RecordAttendanceRequest: {
+            /** @enum {string} */
+            status: "PRESENT" | "ABSENT";
+        };
         SessionResponse: {
             user: components["schemas"]["SessionUserResponse"];
         };
@@ -952,6 +1100,12 @@ export interface components {
              */
             startTime: string;
         };
+        StudentContactResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            phone: string;
+        };
         StudentDirectoryEntryResponse: {
             active: boolean;
             /** Format: int64 */
@@ -986,10 +1140,128 @@ export interface components {
             /** @description Scheduled classes that have not started, by date and start time */
             upcomingLessons: components["schemas"]["UpcomingLessonResponse"][];
         };
+        TodayBookingResponse: {
+            /** @description The marks the teacher can still apply; empty when the window is closed (DI-70) */
+            allowedMarks: ("PRESENT" | "ABSENT")[];
+            /** Format: int64 */
+            id: number;
+            /** @description The student's pieces that are neither voided nor finished (DI-100), by id */
+            pieces: components["schemas"]["TodayPieceResponse"][];
+            /**
+             * @description Only for a drop-in class; null for any other type (RN-11)
+             * @enum {string|null}
+             */
+            prepaymentStatus?: "PREPAID" | "NOT_PREPAID" | null;
+            /**
+             * @description Effective status: a scheduled booking after 23:59 reads as UNRECORDED (RN-21)
+             * @enum {string}
+             */
+            status: "SCHEDULED" | "PRESENT" | "ABSENT" | "ABSENT_RECOVERABLE" | "MADE_UP" | "CANCELLED" | "NOT_RECOVERABLE" | "UNRECORDED";
+            student: components["schemas"]["StudentContactResponse"];
+            /** @enum {string} */
+            type: "FIXED" | "DROP_IN" | "MAKEUP";
+        };
+        TodayLessonResponse: {
+            /** @description By student name, an order that does not change when attendance is recorded (DI-92) */
+            bookings: components["schemas"]["TodayBookingResponse"][];
+            /**
+             * Format: int32
+             * @description The slot's maximum capacity
+             */
+            capacity: number;
+            /**
+             * @description HH:mm
+             * @example 20:00
+             */
+            endTime: string;
+            /**
+             * Format: int32
+             * @description Bookings of the lesson that are not cancelled: the M of "Falta registrar: N de M"
+             */
+            expectedCount: number;
+            /**
+             * Format: int32
+             * @description Occupied places: scheduled and present bookings of any type (RN-02)
+             */
+            occupancy: number;
+            /** @description More places occupied than the capacity (DI-43) */
+            overbooked: boolean;
+            /**
+             * Format: int32
+             * @description Bookings still waiting for attendance: the N of "Falta registrar: N de M" (DI-49)
+             */
+            pendingAttendanceCount: number;
+            /** @enum {string} */
+            phase: "UPCOMING" | "IN_PROGRESS" | "FINISHED";
+            /** Format: int64 */
+            slotId: number;
+            /**
+             * @description HH:mm
+             * @example 18:00
+             */
+            startTime: string;
+        };
+        TodayPieceResponse: {
+            /**
+             * @description The status "Pasar a X" leads to; null when it is finished (DI-70)
+             * @enum {string|null}
+             */
+            advanceTo?: "IN_PROGRESS" | "BISQUE_FIRED" | "GLAZED" | "FINISHED" | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /**
+             * @description The next step the piece needs; null when it is finished (RF-42)
+             * @enum {string|null}
+             */
+            pendingAction?: "BISQUE_FIRING" | "GLAZING" | "FINAL_FIRING" | null;
+            /** @enum {string} */
+            status: "IN_PROGRESS" | "BISQUE_FIRED" | "GLAZED" | "FINISHED";
+        };
+        TodayResponse: {
+            /**
+             * Format: date
+             * @description Today in the workshop time zone
+             * @example 2026-12-03
+             */
+            date: string;
+            /** @description Every active slot of today's weekday, by start time (DI-102) */
+            lessons: components["schemas"]["TodayLessonResponse"][];
+            /** @description Only when there is no lesson today (RF-43); null when there are no active slots */
+            nextLesson?: components["schemas"]["NextLessonResponse"] | null;
+        };
         TokenResponse: {
             accessToken: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        UnrecordedBookingItem: {
+            /** Format: int64 */
+            bookingId: number;
+            /**
+             * @description HH:mm
+             * @example 20:00
+             */
+            endTime: string;
+            /**
+             * Format: date
+             * @example 2026-11-18
+             */
+            lessonDate: string;
+            /** Format: int64 */
+            slotId: number;
+            /**
+             * @description HH:mm
+             * @example 18:00
+             */
+            startTime: string;
+            student: components["schemas"]["StudentContactResponse"];
+        };
+        UnrecordedBookingsGroup: {
+            /** Format: int32 */
+            count: number;
+            /** @description Lessons of the last 30 days without attendance, newest first (DI-95) */
+            items: components["schemas"]["UnrecordedBookingItem"][];
         };
         UpcomingLessonResponse: {
             /** Format: int64 */
@@ -1387,6 +1659,148 @@ export interface operations {
             };
         };
     };
+    recordLateAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description The booking with its new status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceResponse"];
+                };
+            };
+            /** @description validation_error: status is missing or is not PRESENT or ABSENT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description role_not_allowed: students cannot record attendance */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the booking does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description late_attendance_window_closed: the lesson is older than 30 days. status_conflict: the booking is not unrecorded (already marked, cancelled, or its day has not closed yet). attendance_correction_blocked: make-up bookings, not supported yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recordAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description The booking with its new status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceResponse"];
+                };
+            };
+            /** @description validation_error: status is missing or is not PRESENT or ABSENT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description role_not_allowed: students cannot record attendance */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the booking does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description attendance_not_started: Presente before the lesson starts. attendance_window_closed: not the day of the lesson, or after 23:59. attendance_correction_blocked: the attendance of a make-up cannot be corrected. status_conflict: the booking is cancelled or unrecorded. capacity_full: correcting a drop-in to Presente in a full lesson */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -1412,6 +1826,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    closeAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run finished; affected is the number of bookings it closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobRunResponse"];
+                };
+            };
+            /** @description not_authenticated: the service token is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description service_busy: the database was busy; the timer runs it again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1458,6 +1910,44 @@ export interface operations {
             };
             /** @description not_found: slotId is not a slot */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPendingItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PendingItemsResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead and the assistant teacher */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2742,6 +3232,44 @@ export interface operations {
             };
             /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. slot_inactive. fixed_students_full: the slot already has as many fixed students as its capacity; details is FixedStudentsFullDetails (DI-66) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getToday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Hoy screen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TodayResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead and the assistant teacher */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

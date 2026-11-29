@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { errorResponse, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
+import { errorResponse, expectNoScreenCalls, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
 
 const CREATE = 'POST /api/v1/assistant-teachers'
 const created = {
@@ -55,7 +55,7 @@ describe('NewAssistantTeacherScreen', () => {
     expect(screen.getByText('Ingresá el email.')).toBeInTheDocument()
     expect(screen.getByText('Ingresá el teléfono.')).toBeInTheDocument()
     expect(screen.getByLabelText('Nombre')).toHaveAccessibleDescription('Error: Ingresá el nombre.')
-    expect(fetchFn).not.toHaveBeenCalled()
+    expectNoScreenCalls(fetchFn)
   })
 
   it('RF53_rejectsAnInvalidEmail', async () => {
@@ -65,7 +65,7 @@ describe('NewAssistantTeacherScreen', () => {
     await fill('Lucía', 'no-es-un-email', '1155550001')
 
     expect(screen.getByText('Ingresá un email válido.')).toBeInTheDocument()
-    expect(fetchFn).not.toHaveBeenCalled()
+    expectNoScreenCalls(fetchFn)
   })
 
   it('RF53_aDuplicateEmailShowsTheApiMessageOnTheEmailField', async () => {

@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderApp } from '../test/utils'
+import { renderApp, stubTeacherHome } from '../test/utils'
 
 function tabLabels(): string[] {
   const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
@@ -10,6 +10,10 @@ function tabLabels(): string[] {
 }
 
 describe('AppLayout', () => {
+  beforeEach(() => {
+    stubTeacherHome()
+  })
+
   it('RF02_showsTheStudentTabsAndOpensHome', async () => {
     renderApp({ role: 'STUDENT' })
 

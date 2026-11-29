@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { errorResponse, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
+import { errorResponse, expectNoScreenCalls, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
 import {
   brunoProfile,
   lesson,
@@ -375,7 +375,7 @@ describe('StudentProfileScreen: states', () => {
     renderApp({ role: 'LEAD_TEACHER', path: '/students/abc' })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos a este alumno.')
-    expect(fetchFn).not.toHaveBeenCalled()
+    expectNoScreenCalls(fetchFn)
   })
 
   it('RF04_aFailedReadShowsTheErrorAndRecoversOnRetry', async () => {

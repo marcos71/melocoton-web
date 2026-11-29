@@ -1,12 +1,16 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderApp, TEST_USER_NAME } from '../test/utils'
+import { jsonResponse, renderApp, stubApi, stubTeacherHome, TEST_USER_NAME } from '../test/utils'
 
 async function openMenu() {
   await userEvent.click(await screen.findByRole('button', { name: TEST_USER_NAME }))
 }
 
 describe('AccountMenu', () => {
+  beforeEach(() => {
+    stubTeacherHome()
+  })
+
   it('RF02_showsTheNameAndTheRoleLabelAsText', async () => {
     renderApp({ role: 'ASSISTANT_TEACHER' })
 
@@ -72,6 +76,36 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('button', { name: TEST_USER_NAME })).toHaveAttribute(
       'aria-expanded',
       'false',
+    )
+  })
+
+  it('DI94_showsThePendingCountToTheTeachers', async () => {
+    stubApi({
+      'GET /api/v1/pending-items': () =>
+        jsonResponse(200, { total: 2, unrecordedBookings: { count: 2, items: [] } }),
+    })
+    renderApp({ role: 'ASSISTANT_TEACHER' })
+    await openMenu()
+
+    expect(await screen.findByRole('link', { name: 'Pendientes (2)' })).toHaveAttribute('href', '/pending')
+  })
+
+  it('DI94_theItemHasNoNumberWhileLoading', async () => {
+    stubApi({ 'GET /api/v1/pending-items': () => new Promise<Response>(() => {}) })
+    renderApp({ role: 'LEAD_TEACHER' })
+    await openMenu()
+
+    expect(screen.getByRole('link', { name: 'Pendientes' })).toBeInTheDocument()
+  })
+
+  it('DI94_aStudentHasNoPendingItemAndNeverAsks', async () => {
+    const fetchFn = stubApi({})
+    renderApp({ role: 'STUDENT' })
+    await openMenu()
+
+    expect(screen.queryByRole('link', { name: /Pendientes/ })).not.toBeInTheDocument()
+    expect(fetchFn.mock.calls.map(([request]) => new URL((request as Request).url).pathname)).not.toContain(
+      '/api/v1/pending-items',
     )
   })
 })

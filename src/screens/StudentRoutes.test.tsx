@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { jsonResponse, renderApp, stubApi } from '../test/utils'
+import { expectNoScreenCalls, jsonResponse, renderApp, stubApi } from '../test/utils'
 import { lucasProfile, luciaProfile } from '../test/students'
 
 describe('student routes', () => {
@@ -34,12 +34,13 @@ describe('student routes', () => {
     ['ASSISTANT_TEACHER', '/students/13/drop-in/new', '/today', 'Hoy'],
     ['STUDENT', '/students/11/fixed-slot', '/home', 'Inicio'],
   ] as const)('RF02_%sCannotOpen_%s', async (role, path, home, title) => {
-    const fetchFn = stubApi({})
+    const fetchFn = stubApi({ 'GET /api/v1/today': () => jsonResponse(200, { date: '2026-11-05', lessons: [] }) })
     renderApp({ role, path })
 
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(home)
-    expect(fetchFn).not.toHaveBeenCalled()
+    // Only the home screen the redirect lands on may read; the forbidden screen asked for nothing.
+    expectNoScreenCalls(fetchFn, ['GET /api/v1/today'])
   })
 
   it('DI56_theLeadTeacherOpensTheDropInScreen', async () => {

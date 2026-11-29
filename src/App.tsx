@@ -7,6 +7,7 @@ import {
   PIECE_PATHS,
   SLOT_PATHS,
   STUDENT_PATHS,
+  TEACHER_PATHS,
   TEACHER_PIECE_PATHS,
   homePath,
 } from './layout/access'
@@ -32,12 +33,14 @@ import { NewMyPieceScreen } from './screens/NewMyPieceScreen'
 import { NewPieceScreen } from './screens/NewPieceScreen'
 import { NewSlotScreen } from './screens/NewSlotScreen'
 import { NewStudentScreen } from './screens/NewStudentScreen'
+import { PendingScreen } from './screens/PendingScreen'
 import { PieceScreen } from './screens/PieceScreen'
 import { PiecesScreen } from './screens/PiecesScreen'
 import { SetPasswordScreen } from './screens/SetPasswordScreen'
 import { SlotsScreen } from './screens/SlotsScreen'
 import { StudentProfileScreen } from './screens/StudentProfileScreen'
 import { StudentsScreen } from './screens/StudentsScreen'
+import { TodayScreen } from './screens/TodayScreen'
 import { VoidPieceScreen } from './screens/VoidPieceScreen'
 
 /** Screens of the lead teacher's settings (RF-02: no other role gets these routes). */
@@ -79,6 +82,11 @@ const TEACHER_PIECE_SCREENS: Record<(typeof TEACHER_PIECE_PATHS)[number], ReactE
   '/pieces/:id/void': <VoidPieceScreen />,
 }
 
+/** Screens both teachers open from the account menu (DI-94). */
+const TEACHER_SCREENS: Record<(typeof TEACHER_PATHS)[number], ReactElement> = {
+  '/pending': <PendingScreen />,
+}
+
 /** The Piezas tab is one path with a screen per role. */
 function PiecesTab() {
   const { user } = useSession()
@@ -90,6 +98,7 @@ const TAB_SCREENS: Record<string, ReactElement> = {
   '/pieces': <PiecesTab />,
   '/slots': <SlotsScreen />,
   '/students': <StudentsScreen />,
+  '/today': <TodayScreen />,
 }
 
 export function AppRoutes() {
@@ -155,6 +164,10 @@ function RoleRoutes() {
           })}
         {user.role === 'LEAD_TEACHER' &&
           SLOT_PATHS.map((path) => <Route key={path} path={path} element={SLOT_SCREENS[path]} />)}
+        {user.role !== 'STUDENT' &&
+          TEACHER_PATHS.map((path) => (
+            <Route key={path} path={path} element={TEACHER_SCREENS[path]} />
+          ))}
         {user.role === 'STUDENT'
           ? PIECE_PATHS.map((path) => (
               <Route key={path} path={path} element={MY_PIECE_SCREENS[path]} />

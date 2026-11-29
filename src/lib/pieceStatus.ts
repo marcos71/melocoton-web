@@ -44,6 +44,35 @@ export function pieceStatusPlural(status: PieceStatus): string {
   return PLURALS[status]
 }
 
+export type PendingAction = 'BISQUE_FIRING' | 'GLAZING' | 'FINAL_FIRING'
+
+const PENDING_ACTIONS: readonly PendingAction[] = ['BISQUE_FIRING', 'GLAZING', 'FINAL_FIRING']
+
+const PENDING_ACTION_LABELS: Record<PendingAction, string> = {
+  BISQUE_FIRING: 'para hornear (bizcocho)',
+  GLAZING: 'para esmaltar',
+  FINAL_FIRING: 'para hornear (final)',
+}
+
+/** "para hornear (bizcocho)", "para esmaltar" or "para hornear (final)" (DI-100). */
+export function pendingActionLabel(action: PendingAction): string {
+  return PENDING_ACTION_LABELS[action]
+}
+
+/**
+ * The folded line of a student's pieces on Hoy: "3 piezas · 1 para hornear (bizcocho) · 2 para esmaltar".
+ * The groups go in the order of the road: bisque, glaze, final (DI-92).
+ */
+export function piecesSummary(pieces: readonly { pendingAction?: PendingAction | null }[]): string {
+  if (pieces.length === 0) return 'Sin piezas activas'
+  const total = pieces.length === 1 ? '1 pieza' : `${pieces.length} piezas`
+  const groups = PENDING_ACTIONS.flatMap((action) => {
+    const count = pieces.filter((piece) => piece.pendingAction === action).length
+    return count > 0 ? [`${count} ${pendingActionLabel(action)}`] : []
+  })
+  return [total, ...groups].join(' · ')
+}
+
 /** 1 to 4: the place of the status in the piece's life, for "Paso n de 4". */
 export function pieceStep(status: PieceStatus): number {
   return PIECE_STATUSES.indexOf(status) + 1

@@ -2,7 +2,9 @@ import {
   PIECE_STATUSES,
   PIECE_STATUS_HINT,
   historyEntryText,
+  pendingActionLabel,
   pieceDate,
+  piecesSummary,
   pieceStatusLabel,
   pieceStatusPlural,
   pieceStep,
@@ -54,3 +56,31 @@ describe('pieceStatus', () => {
     ).toBe('29 de oct de 2026 · Bizcochada a Esmaltada')
   })
 })
+
+describe('Hoy pieces summary (DI-92, DI-100)', () => {
+  it('DI100_labelsEachPendingAction', () => {
+    expect(pendingActionLabel('BISQUE_FIRING')).toBe('para hornear (bizcocho)')
+    expect(pendingActionLabel('GLAZING')).toBe('para esmaltar')
+    expect(pendingActionLabel('FINAL_FIRING')).toBe('para hornear (final)')
+  })
+
+  it('DI92_summarizesInPluralWithTheGroupsInTheOrderOfTheRoad', () => {
+    expect(
+      piecesSummary([
+        { pendingAction: 'FINAL_FIRING' },
+        { pendingAction: 'GLAZING' },
+        { pendingAction: 'GLAZING' },
+        { pendingAction: 'BISQUE_FIRING' },
+      ]),
+    ).toBe('4 piezas · 1 para hornear (bizcocho) · 2 para esmaltar · 1 para hornear (final)')
+  })
+
+  it('DI92_summarizesASinglePieceInSingular', () => {
+    expect(piecesSummary([{ pendingAction: 'GLAZING' }])).toBe('1 pieza · 1 para esmaltar')
+  })
+
+  it('DI92_noPiecesSaysSoInPlainText', () => {
+    expect(piecesSummary([])).toBe('Sin piezas activas')
+  })
+})
+

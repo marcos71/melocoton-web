@@ -1,7 +1,11 @@
 import { screen, waitFor } from '@testing-library/react'
-import { renderApp } from '../test/utils'
+import { renderApp, stubTeacherHome } from '../test/utils'
 
 describe('AdminScreen and role protection', () => {
+  beforeEach(() => {
+    stubTeacherHome()
+  })
+
   it('RF02_theLeadTeacherSeesTheSettingsWithTheAssistantTeachersEntry', async () => {
     renderApp({ role: 'LEAD_TEACHER', path: '/admin' })
 

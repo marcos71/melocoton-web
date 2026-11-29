@@ -10,12 +10,18 @@ import {
   seedSession,
   sessionUser,
   stubApi,
+  stubTeacherHome,
   TEST_TOKEN,
   TEST_USER_NAME,
 } from '../test/utils'
 
 const EXPIRED_NOTICE = 'Tu sesión venció. Pasó un tiempo sin uso. Ingresá de nuevo para seguir.'
 const HOURS = 3600 * 1000
+
+// Tests that stub their own routes replace this default.
+beforeEach(() => {
+  stubTeacherHome()
+})
 
 function tabLabels(): string[] {
   const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
