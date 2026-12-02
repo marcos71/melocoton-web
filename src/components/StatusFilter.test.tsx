@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StatusFilter } from './StatusFilter'
@@ -44,5 +45,32 @@ describe('StatusFilter pressed option', () => {
     // The check mark is a ::before of this class (jsdom has no CSS), so only the class can be asserted.
     expect(pressed.className).toMatch(/pressed/)
     expect(other.className).not.toMatch(/pressed/)
+  })
+})
+
+describe('StatusFilter chip row (DI-139)', () => {
+  it('DI139_scrollsTheRowSoThePressedChipIsVisible', () => {
+    const { rerender } = render(<StatusFilter options={OPTIONS} value="a" onChange={() => {}} />)
+    const group = screen.getByRole('group', { name: 'Filtrar por estado' })
+    const chip = screen.getByRole('button', { name: 'Dos' })
+    const scrollLeft = vi.fn()
+    Object.defineProperty(chip, 'offsetLeft', { configurable: true, value: 400 })
+    Object.defineProperty(chip, 'offsetWidth', { configurable: true, value: 80 })
+    Object.defineProperty(group, 'clientWidth', { configurable: true, value: 300 })
+    Object.defineProperty(group, 'scrollLeft', { configurable: true, get: () => 0, set: scrollLeft })
+
+    rerender(<StatusFilter options={OPTIONS} value="b" onChange={() => {}} />)
+
+    expect(scrollLeft).toHaveBeenCalledTimes(1)
+    expect(scrollLeft).toHaveBeenCalledWith(392)
+  })
+
+  it('DI139_theChipRowScrollsSidewaysAndChipsDoNotStretch', () => {
+    const css = readFileSync('src/components/StatusFilter.module.css', 'utf8')
+
+    expect(css).toMatch(/\.chips\s*\{[^}]*overflow-x:\s*auto/)
+    expect(css).toMatch(/\.chips\s*\{[^}]*flex-wrap:\s*nowrap/)
+    expect(css).not.toMatch(/\.chip\s*\{[^}]*flex:\s*1/)
+    expect(css).toMatch(/\.chip::after\s*\{/)
   })
 })

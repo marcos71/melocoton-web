@@ -210,6 +210,18 @@ export function PiecesScreen() {
           value={status}
           onChange={(value) => setParam('status', value === 'ALL' ? null : value)}
         />
+      </div>
+
+      <div className={styles.listHeader}>
+        <p aria-live="polite" className={styles.count}>
+          {showList
+            ? pieces.hasNextPage
+              ? `${items.length} piezas cargadas. Hay más.`
+              : items.length === 1
+                ? '1 pieza'
+                : `${items.length} piezas`
+            : ''}
+        </p>
         {!inSelection && canSelect && status === 'FINISHED' && (
           <DisabledReason
             label="Seleccionar varias"
@@ -227,16 +239,6 @@ export function PiecesScreen() {
           </button>
         )}
       </div>
-
-      <p aria-live="polite" className={styles.count}>
-        {showList
-          ? pieces.hasNextPage
-            ? `${items.length} piezas cargadas. Hay más.`
-            : items.length === 1
-              ? '1 pieza'
-              : `${items.length} piezas`
-          : ''}
-      </p>
 
       {pieces.isPending && (
         <div>

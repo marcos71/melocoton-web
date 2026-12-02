@@ -1,28 +1,50 @@
-.filters {
+/* DI-139: one scrolling row; the padding leaves room for the 3 px focus ring and the hit zone, which overflow would clip. */
+.chips {
   display: flex;
+  flex-wrap: nowrap;
   gap: 0.5rem;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.3125rem;
+  margin-inline: -0.3125rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
-.filter {
-  flex: 1;
-  min-height: 2.75rem;
-  padding: 0 0.5rem;
+.chip {
+  position: relative;
+  flex: none;
+  min-width: 2.75rem;
+  height: 2.25rem;
+  padding: 0 0.875rem;
   font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
   color: var(--color-ink);
   background: var(--color-paper);
-  border: 2px solid var(--color-ink);
-  border-radius: 0.5rem;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 1.125rem;
   cursor: pointer;
 }
 
-/* Pressed filter: bold and inverted, not only color. */
+/* Invisible extension: the visible chip is 36 px, the touch zone 44 px. */
+.chip::after {
+  content: '';
+  position: absolute;
+  inset: -0.25rem 0;
+}
+
+/* Pressed chip: filled, bold and with a check mark, not only color. */
 .pressed {
   font-weight: 800;
   color: var(--color-paper);
   background: var(--color-ink);
 }
 
-/* RNF-02: the pressed option also carries a check mark, not only the inversion. */
+/* RNF-02: the check mark is decorative for screen readers (aria-pressed already says it). */
 .pressed::before {
   content: '✓ ';
+  content: '✓ ' / '';
 }

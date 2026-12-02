@@ -40,6 +40,18 @@
   cursor: pointer;
 }
 
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.pair select {
+  width: 100%;
+  min-width: 0;
+}
+
 .slotFilter {
   display: flex;
   flex-direction: column;
@@ -157,6 +169,15 @@
 
   .filters > * {
     flex: 1 1 12rem;
+  }
+
+  /* The chip row keeps its own width instead of being squeezed and scrolled. */
+  .filters > [role='group'] {
+    flex: 0 0 auto;
+  }
+
+  .filters > .pair {
+    flex: 2 1 24rem;
   }
 }
 

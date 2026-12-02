@@ -308,6 +308,15 @@ describe('PiecesScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se guardó nada')
   })
 
+  it('DI139_selectSeveralSitsOnTheListHeaderLineNextToTheCount', async () => {
+    stubApi({ [LIST]: () => jsonResponse(200, page([bowl])), [DIRECTORY]: () => jsonResponse(200, [lucia]) })
+    renderList()
+
+    const line = (await screen.findByText('1 pieza')).parentElement
+    expect(line).toContainElement(screen.getByRole('button', { name: 'Seleccionar varias' }))
+    expect(line).not.toContainElement(screen.getByLabelText('Alumno'))
+  })
+
   it('RF29_selectSeveralIsDisabledWithAReasonOnFinished', async () => {
     stubApi({
       [LIST]: () => jsonResponse(200, page([finishedCup])),
