@@ -18,6 +18,7 @@ import {
   formatLongDate,
   formatSlot,
 } from '../lib/format'
+import { formatMonthList, standingLabel } from '../lib/payments'
 import { listFromState, noticeFromState, type NoticeData, type StudentNavState } from '../lib/navState'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useNow } from '../lib/useNow'
@@ -143,6 +144,48 @@ function Profile({ student }: { student: StudentProfile }) {
             <Link className={screenStyles.secondaryButton} to={`/pieces?student=${student.id}`}>
               Ver sus piezas
             </Link>
+          </section>
+
+          <section className={styles.section} aria-labelledby="student-payments">
+            <h2 id="student-payments" className={styles.sectionTitle}>
+              Pagos
+            </h2>
+            {student.paymentStanding ? (
+              <div className={styles.paymentLine}>
+                <StatusBadge variant={student.paymentStanding === 'IN_ARREARS' ? 'filled' : 'outline'}>
+                  {standingLabel(student.paymentStanding)}
+                </StatusBadge>
+                {student.paymentStanding === 'IN_ARREARS' && (
+                  <span>{formatMonthList(student.owedMonths)}</span>
+                )}
+              </div>
+            ) : (
+              <p className={styles.plain}>
+                {student.active
+                  ? 'Cada clase suelta figura con o sin pago previo.'
+                  : 'Está inactivo: no se calcula Al día / Adeuda.'}
+              </p>
+            )}
+            <div className={styles.buttonRow}>
+              {student.active ? (
+                <Link
+                  className={screenStyles.secondaryButton}
+                  to={`/payments/new?student=${student.id}`}
+                  state={{ from: `/students/${student.id}` }}
+                >
+                  Registrar pago
+                </Link>
+              ) : (
+                <DisabledReason label="Registrar pago" reason="El alumno está inactivo: no se le registran pagos." />
+              )}
+              <Link
+                className={screenStyles.secondaryButton}
+                to={`/payments/students/${student.id}`}
+                state={{ from: `/students/${student.id}` }}
+              >
+                Ver sus pagos
+              </Link>
+            </div>
           </section>
 
           {monthly && (

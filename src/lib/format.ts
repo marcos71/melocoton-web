@@ -2,7 +2,7 @@
 
 const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 const SHORT_DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-const MONTHS = [
+export const MONTHS = [
   'enero',
   'febrero',
   'marzo',

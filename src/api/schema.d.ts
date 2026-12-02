@@ -227,6 +227,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payment-standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The standing of the active monthly students, by name (CU-17 2b, RN-12, DI-120)
+         * @description Drop-in and inactive students have no standing and are not listed (DI-121, DI-122). standing and studentId narrow the list when sent.
+         */
+        get: operations["listPaymentStandings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The payments, newest first (CU-17 2a, DI-115)
+         * @description studentId, concept and period narrow the list when sent. period is a month and matches monthly fees only. Paged with a cursor: send the nextCursor of a page to get the next one; it is null on the last page.
+         */
+        get: operations["listPayments"];
+        put?: never;
+        /**
+         * Record a payment (CU-16, RN-06, D-49)
+         * @description A payment is final: it cannot be edited or deleted. When there is already a payment of the same month or class, the answer is 409 possible_duplicate with the existing payment in details; send it again with confirmDuplicate true to record another (CU-16 3a). The response has the standing of the student after the payment, or the prepayment status of the class.
+         */
+        post: operations["recordPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summary and warnings of a payment, without saving anything (CU-16 steps 3 and 4a, DI-22)
+         * @description Runs the same rules as recording. A possible duplicate comes back as a warning, not as an error.
+         */
+        post: operations["previewPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pending-items": {
         parameters: {
             query?: never;
@@ -441,6 +505,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The student's own payments and standing (RF-36, RN-12)
+         * @description The same data as the lead teacher sees for the student: the payments, the standing and, for a drop-in student, each class with its prepayment status.
+         */
+        get: operations["getMyPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/me/pieces": {
         parameters: {
             query?: never;
@@ -493,7 +577,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A student's profile (CU-02, DI-46) */
+        /**
+         * A student's profile with the payment standing of a monthly student (CU-02, DI-46, RN-12)
+         * @description paymentStanding and owedMonths are null and empty for a drop-in or an inactive student (DI-121, DI-122).
+         */
         get: operations["getStudent"];
         put?: never;
         post?: never;
@@ -518,7 +605,7 @@ export interface paths {
         put?: never;
         /**
          * Book a drop-in class for a drop-in student (RF-09, RF-11, DI-44)
-         * @description The date must fall on the slot's weekday, be at most 3 months ahead, and the lesson must not have started. A drop-in booking never exceeds the slot's capacity.
+         * @description The date must fall on the slot's weekday, be at most 3 months ahead, and the lesson must not have started. A drop-in booking never exceeds the slot's capacity. The response has the prepayment status: a new booking is NOT_PREPAID, which is a warning for the teacher and never blocks the booking (D-14, DI-125).
          */
         post: operations["bookDropInClass"];
         delete?: never;
@@ -567,6 +654,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/{id}/payable-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The months and drop-in classes that can be paid now (CU-16 step 2, DI-127)
+         * @description Months are the owed ones plus the current one when unpaid, oldest first. An inactive student has none (DI-112).
+         */
+        get: operations["getPayableItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A student's payments and standing (CU-17 2c, RN-12, RN-11)
+         * @description paymentStanding and owedMonths are null and empty for a drop-in or an inactive student (DI-121, DI-122). A drop-in student also gets each of their classes with its prepayment status.
+         */
+        get: operations["getStudentPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/today": {
         parameters: {
             query?: never;
@@ -576,7 +703,7 @@ export interface paths {
         };
         /**
          * Today's lessons with their bookings and pieces (CU-05, RF-41, RF-42, RF-43)
-         * @description Every active slot of today's weekday with its bookings by student name, the attendance marks each one still allows and the students' active pieces. With no lesson today, nextLesson is the next one. Both teachers get the students' phone (D-29).
+         * @description Every active slot of today's weekday with its bookings by student name, the attendance marks each one still allows and the students' active pieces. With no lesson today, nextLesson is the next one. Both teachers get the students' phone (D-29). Only the lead teacher gets paymentStanding, and only for monthly students (D-29, DI-93).
          */
         get: operations["getToday"];
         put?: never;
@@ -731,6 +858,38 @@ export interface components {
             name: string;
             phone: string;
         };
+        DropInBookingPaymentResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            lessonDate: string;
+            /** @enum {string} */
+            prepaymentStatus: "PREPAID" | "NOT_PREPAID";
+            /**
+             * @description HH:mm
+             * @example 18:00
+             */
+            startTime: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "PRESENT" | "ABSENT" | "ABSENT_RECOVERABLE" | "MADE_UP" | "CANCELLED" | "NOT_RECOVERABLE" | "UNRECORDED";
+        };
+        DropInBookingResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            lessonDate: string;
+            /**
+             * @description NOT_PREPAID for a booking that was just created: a payment needs an existing booking (D-49)
+             * @enum {string}
+             */
+            prepaymentStatus: "PREPAID" | "NOT_PREPAID";
+            /** Format: int64 */
+            slotId: number;
+            /** @enum {string} */
+            status: "SCHEDULED" | "PRESENT" | "ABSENT" | "ABSENT_RECOVERABLE" | "MADE_UP" | "CANCELLED" | "NOT_RECOVERABLE" | "UNRECORDED";
+            /** @enum {string} */
+            type: "FIXED" | "DROP_IN" | "MAKEUP";
+        };
         EditPieceRequest: {
             name: string;
             /** @description Null or blank clears the notes */
@@ -746,6 +905,16 @@ export interface components {
         };
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
+        };
+        ExistingPayment: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            method: "CASH" | "TRANSFER";
+            /** Format: date */
+            paidOn: string;
         };
         FixedSlotAssignmentResponse: {
             fixedSlot: components["schemas"]["AssignedSlotResponse"];
@@ -931,6 +1100,146 @@ export interface components {
         PasswordResetRequest: {
             email: string;
         };
+        PayableItemsResponse: {
+            dropInBookings: components["schemas"]["DropInBookingPaymentResponse"][];
+            /** @enum {string} */
+            enrollmentType: "MONTHLY" | "DROP_IN";
+            periods: components["schemas"]["PayablePeriodResponse"][];
+        };
+        PayablePeriodResponse: {
+            owed: boolean;
+            /** @example 2026-11 */
+            period: string;
+        };
+        PaymentItemResponse: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: int64 */
+            bookingId?: number | null;
+            /** @enum {string} */
+            concept: "MONTHLY_FEE" | "DROP_IN_CLASS";
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            lessonDate?: string | null;
+            /** @enum {string} */
+            method: "CASH" | "TRANSFER";
+            /** Format: date */
+            paidOn: string;
+            /** @example 2026-11 */
+            period?: string | null;
+            /**
+             * Format: date-time
+             * @description ISO-8601 instant in UTC
+             */
+            recordedAt: string;
+            recordedBy: components["schemas"]["PaymentPersonResponse"];
+            student: components["schemas"]["PaymentPersonResponse"];
+        };
+        PaymentPageResponse: {
+            items: components["schemas"]["PaymentItemResponse"][];
+            /** @description Pass as cursor to get the next page; null on the last page */
+            nextCursor?: string | null;
+        };
+        PaymentPersonResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        PaymentPreviewRequest: {
+            /**
+             * Format: int32
+             * @description Whole pesos, greater than zero (D-50)
+             */
+            amount?: number | null;
+            /**
+             * Format: int64
+             * @description Only for a drop-in class
+             */
+            bookingId?: number | null;
+            /** @enum {string} */
+            concept: "MONTHLY_FEE" | "DROP_IN_CLASS";
+            /** @enum {string} */
+            method: "CASH" | "TRANSFER";
+            /**
+             * Format: date
+             * @description Not after today
+             */
+            paidOn: string;
+            /**
+             * @description Only for a monthly fee
+             * @example 2026-11
+             */
+            period?: string | null;
+            /** Format: int64 */
+            studentId: number;
+        };
+        PaymentPreviewResponse: {
+            summary: components["schemas"]["PaymentSummaryResponse"];
+            warnings: components["schemas"]["PaymentWarningResponse"][];
+        };
+        PaymentResponse: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: int64 */
+            bookingId?: number | null;
+            /** @enum {string} */
+            concept: "MONTHLY_FEE" | "DROP_IN_CLASS";
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            method: "CASH" | "TRANSFER";
+            /** Format: date */
+            paidOn: string;
+            /** @example 2026-11 */
+            period?: string | null;
+            /**
+             * Format: date-time
+             * @description ISO-8601 instant in UTC
+             */
+            recordedAt: string;
+            /** Format: int64 */
+            recordedBy: number;
+            /** Format: int64 */
+            studentId: number;
+        };
+        PaymentStandingResponse: {
+            /** @description Empty when up to date */
+            owedMonths: string[];
+            /** @enum {string} */
+            standing: "UP_TO_DATE" | "IN_ARREARS";
+            student: components["schemas"]["PaymentPersonResponse"];
+        };
+        PaymentSummaryResponse: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: int64 */
+            bookingId?: number | null;
+            /** @enum {string} */
+            concept: "MONTHLY_FEE" | "DROP_IN_CLASS";
+            /** Format: date */
+            lessonDate?: string | null;
+            /** @enum {string} */
+            method: "CASH" | "TRANSFER";
+            /** Format: date */
+            paidOn: string;
+            /** @example 2026-11 */
+            period?: string | null;
+            /**
+             * @description HH:mm
+             * @example 18:00
+             */
+            startTime?: string | null;
+            /** Format: int64 */
+            studentId: number;
+            studentName: string;
+        };
+        PaymentWarningResponse: {
+            /** @description possible_duplicate */
+            code: string;
+            details: components["schemas"]["PossibleDuplicateDetails"];
+            message: string;
+        };
         PendingItemsResponse: {
             /**
              * Format: int32
@@ -1019,9 +1328,56 @@ export interface components {
             id: number;
             name: string;
         };
+        PossibleDuplicateDetails: {
+            existingPayment: components["schemas"]["ExistingPayment"];
+        };
         RecordAttendanceRequest: {
             /** @enum {string} */
             status: "PRESENT" | "ABSENT";
+        };
+        RecordPaymentRequest: {
+            /**
+             * Format: int32
+             * @description Whole pesos, greater than zero (D-50)
+             */
+            amount?: number | null;
+            /**
+             * Format: int64
+             * @description Only for a drop-in class
+             */
+            bookingId?: number | null;
+            /** @enum {string} */
+            concept: "MONTHLY_FEE" | "DROP_IN_CLASS";
+            /** @description True to record a payment that the preview warned is a possible duplicate */
+            confirmDuplicate: boolean;
+            /** @enum {string} */
+            method: "CASH" | "TRANSFER";
+            /**
+             * Format: date
+             * @description Not after today
+             */
+            paidOn: string;
+            /**
+             * @description Only for a monthly fee
+             * @example 2026-11
+             */
+            period?: string | null;
+            /** Format: int64 */
+            studentId: number;
+        };
+        RecordedPaymentResponse: {
+            owedMonths: string[];
+            payment: components["schemas"]["PaymentResponse"];
+            /**
+             * @description After this payment. Null for a drop-in or an inactive student (DI-121, DI-122)
+             * @enum {string|null}
+             */
+            paymentStanding?: "UP_TO_DATE" | "IN_ARREARS" | null;
+            /**
+             * @description Only for a drop-in class payment (RN-11)
+             * @enum {string|null}
+             */
+            prepaymentStatus?: "PREPAID" | "NOT_PREPAID" | null;
         };
         SessionResponse: {
             user: components["schemas"]["SessionUserResponse"];
@@ -1122,6 +1478,16 @@ export interface components {
             id: number;
             name: string;
         };
+        StudentPaymentsResponse: {
+            dropInBookings: components["schemas"]["DropInBookingPaymentResponse"][];
+            /** @enum {string} */
+            enrollmentType: "MONTHLY" | "DROP_IN";
+            owedMonths: string[];
+            /** @enum {string|null} */
+            paymentStanding?: "UP_TO_DATE" | "IN_ARREARS" | null;
+            /** @description Newest first */
+            payments: components["schemas"]["PaymentItemResponse"][];
+        };
         StudentProfileResponse: {
             active: boolean;
             email: string;
@@ -1136,6 +1502,13 @@ export interface components {
              */
             monthlyStartDate?: string | null;
             name: string;
+            /** @description Months owed, oldest first; empty when up to date or without standing */
+            owedMonths: string[];
+            /**
+             * @description Al día or Adeuda (RN-12). Null for a drop-in or an inactive student (DI-121, DI-122)
+             * @enum {string|null}
+             */
+            paymentStanding?: "UP_TO_DATE" | "IN_ARREARS" | null;
             phone: string;
             /** @description Scheduled classes that have not started, by date and start time */
             upcomingLessons: components["schemas"]["UpcomingLessonResponse"][];
@@ -1145,6 +1518,11 @@ export interface components {
             allowedMarks: ("PRESENT" | "ABSENT")[];
             /** Format: int64 */
             id: number;
+            /**
+             * @description Only for the lead teacher and a monthly student (D-29, DI-93); the key is missing otherwise
+             * @enum {string|null}
+             */
+            paymentStanding?: "UP_TO_DATE" | "IN_ARREARS" | null;
             /** @description The student's pieces that are neither voided nor finished (DI-100), by id */
             pieces: components["schemas"]["TodayPieceResponse"][];
             /**
@@ -1910,6 +2288,248 @@ export interface operations {
             };
             /** @description not_found: slotId is not a slot */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPaymentStandings: {
+        parameters: {
+            query?: {
+                standing?: "UP_TO_DATE" | "IN_ARREARS";
+                studentId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The students with their standing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentStandingResponse"][];
+                };
+            };
+            /** @description validation_error: standing is not a standing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead teacher */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPayments: {
+        parameters: {
+            query?: {
+                studentId?: number;
+                concept?: "MONTHLY_FEE" | "DROP_IN_CLASS";
+                period?: string;
+                /** @description The nextCursor of the previous page; omit for the first page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentPageResponse"];
+                };
+            };
+            /** @description validation_error: a filter is malformed, the cursor is not valid or limit is not between 1 and 100 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead teacher */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recordPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description The recorded payment and its effect */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecordedPaymentResponse"];
+                };
+            };
+            /** @description validation_error: missing or wrong data, or a paidOn after today. future_period. period_not_payable. booking_not_payable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead teacher */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description student_inactive. possible_duplicate: details is PossibleDuplicateDetails (DI-114) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The summary and the warnings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentPreviewResponse"];
+                };
+            };
+            /** @description validation_error: missing or wrong data, or a paidOn after today. future_period. period_not_payable. booking_not_payable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead teacher */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description student_inactive */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2743,6 +3363,35 @@ export interface operations {
             };
         };
     };
+    getMyPayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payments and the standing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudentPaymentsResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listMyPieces: {
         parameters: {
             query?: {
@@ -3070,7 +3719,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["BookingResponse"];
+                    "*/*": components["schemas"]["DropInBookingResponse"];
                 };
             };
             /** @description validation_error: a field is missing or malformed. invalid_lesson_date: the date is not on the slot's weekday or is more than 3 months ahead */
@@ -3232,6 +3881,104 @@ export interface operations {
             };
             /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. slot_inactive. fixed_students_full: the slot already has as many fixed students as its capacity; details is FixedStudentsFullDetails (DI-66) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPayableItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payable months and classes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayableItemsResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead teacher */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getStudentPayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payments and the standing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudentPaymentsResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead teacher */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

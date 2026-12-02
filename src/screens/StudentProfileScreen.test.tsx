@@ -446,3 +446,79 @@ describe('StudentProfileScreen: states', () => {
     )
   })
 })
+
+describe('StudentProfileScreen: Pagos section (DI-131)', () => {
+  it('DI131_aMonthlyStudentInArrearsShowsTheBadgeAndTheOwedMonthsInOneLine', async () => {
+    stubApi(
+      profileRoute(11, { ...luciaProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-10', '2026-11'] }),
+    )
+    renderProfile(11)
+
+    const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
+    expect(payments.getByText('Adeuda')).toBeInTheDocument()
+    expect(payments.getByText('octubre 2026 y noviembre 2026')).toBeInTheDocument()
+    expect(payments.getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=11',
+    )
+    expect(payments.getByRole('link', { name: 'Ver sus pagos' })).toHaveAttribute(
+      'href',
+      '/payments/students/11',
+    )
+  })
+
+  it('DI131_aMonthlyStudentUpToDateShowsAlDiaWithoutMonths', async () => {
+    stubApi(profileRoute(11, luciaProfile))
+    renderProfile(11)
+
+    const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
+    expect(payments.getByText('Al día')).toBeInTheDocument()
+    expect(payments.queryByText(/2026/)).not.toBeInTheDocument()
+  })
+
+  it('DI131_theButtonsPassTheFichaAsWhereTheyCameFrom', async () => {
+    stubApi({
+      ...profileRoute(11, luciaProfile),
+      'GET /api/v1/students/11/payments': () =>
+        jsonResponse(200, {
+          enrollmentType: 'MONTHLY',
+          paymentStanding: 'UP_TO_DATE',
+          owedMonths: [],
+          dropInBookings: [],
+          payments: [],
+        }),
+      'GET /api/v1/pending-items': () =>
+        jsonResponse(200, { total: 0, unrecordedBookings: { count: 0, items: [] } }),
+    })
+    renderProfile(11)
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Ver sus pagos' }))
+
+    expect(await screen.findByRole('link', { name: 'Volver a Ficha de Lucía Pérez' })).toHaveAttribute(
+      'href',
+      '/students/11',
+    )
+  })
+
+  it('DI131_aDropInStudentGetsOneShortLine', async () => {
+    stubApi(profileRoute(13, lucasProfile))
+    renderProfile(13)
+
+    const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
+    expect(payments.getByText('Cada clase suelta figura con o sin pago previo.')).toBeInTheDocument()
+    expect(payments.queryByText('Adeuda')).not.toBeInTheDocument()
+    expect(payments.getByRole('link', { name: 'Registrar pago' })).toBeInTheDocument()
+  })
+
+  it('DI112_anInactiveStudentHasRecordPaymentInactiveWithTheReason', async () => {
+    stubApi(profileRoute(14, brunoProfile))
+    renderProfile(14)
+
+    const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
+    expect(payments.getByText('Está inactivo: no se calcula Al día / Adeuda.')).toBeInTheDocument()
+    const button = payments.getByRole('button', { name: 'Registrar pago' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription('El alumno está inactivo: no se le registran pagos.')
+    expect(payments.getByRole('link', { name: 'Ver sus pagos' })).toBeInTheDocument()
+  })
+})

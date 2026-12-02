@@ -8,6 +8,7 @@ import { studentDetailKey, studentsListKey } from './students'
 
 export type FixedSlotAssignment = components['schemas']['FixedSlotAssignmentResponse']
 export type Booking = components['schemas']['BookingResponse']
+export type DropInBooking = components['schemas']['DropInBookingResponse']
 
 /** PUT /api/v1/students/{id}/fixed-slot (CU-04): assigns or replaces the fixed slot. */
 export function assignFixedSlot(
@@ -30,7 +31,7 @@ export function createDropInBooking(
   studentId: number,
   input: DropInRequest,
   client: ApiClient = apiClient,
-): Promise<Booking> {
+): Promise<DropInBooking> {
   return callApi(() =>
     client.POST('/api/v1/students/{id}/drop-in-bookings', {
       params: { path: { id: studentId } },

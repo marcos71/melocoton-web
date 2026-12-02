@@ -4,6 +4,7 @@ import { RedirectIfAuthenticated, RequireSession } from './auth/guards'
 import { useSession } from './auth/session'
 import {
   ADMIN_PATHS,
+  PAYMENT_PATHS,
   PIECE_PATHS,
   SLOT_PATHS,
   STUDENT_PATHS,
@@ -26,6 +27,7 @@ import { EditSlotScreen } from './screens/EditSlotScreen'
 import { EditStudentScreen } from './screens/EditStudentScreen'
 import { FixedSlotScreen } from './screens/FixedSlotScreen'
 import { LoginScreen } from './screens/LoginScreen'
+import { MyPaymentsScreen } from './screens/MyPaymentsScreen'
 import { MyPieceScreen } from './screens/MyPieceScreen'
 import { MyPiecesScreen } from './screens/MyPiecesScreen'
 import { NewAssistantTeacherScreen } from './screens/NewAssistantTeacherScreen'
@@ -33,11 +35,14 @@ import { NewMyPieceScreen } from './screens/NewMyPieceScreen'
 import { NewPieceScreen } from './screens/NewPieceScreen'
 import { NewSlotScreen } from './screens/NewSlotScreen'
 import { NewStudentScreen } from './screens/NewStudentScreen'
+import { PaymentsScreen } from './screens/PaymentsScreen'
 import { PendingScreen } from './screens/PendingScreen'
 import { PieceScreen } from './screens/PieceScreen'
 import { PiecesScreen } from './screens/PiecesScreen'
+import { RecordPaymentScreen } from './screens/RecordPaymentScreen'
 import { SetPasswordScreen } from './screens/SetPasswordScreen'
 import { SlotsScreen } from './screens/SlotsScreen'
+import { StudentPaymentsScreen } from './screens/StudentPaymentsScreen'
 import { StudentProfileScreen } from './screens/StudentProfileScreen'
 import { StudentsScreen } from './screens/StudentsScreen'
 import { TodayScreen } from './screens/TodayScreen'
@@ -67,6 +72,12 @@ const SLOT_SCREENS: Record<(typeof SLOT_PATHS)[number], ReactElement> = {
   '/slots/:id/edit': <EditSlotScreen />,
 }
 
+/** Screens of the Pagos tab beyond the list (DI-129, DI-130): the lead teacher only. */
+const PAYMENT_SCREENS: Record<(typeof PAYMENT_PATHS)[number], ReactElement> = {
+  '/payments/new': <RecordPaymentScreen />,
+  '/payments/students/:id': <StudentPaymentsScreen />,
+}
+
 /** The student's own pieces: the same paths the teachers use, with other screens (DI-78). */
 const MY_PIECE_SCREENS: Record<(typeof PIECE_PATHS)[number], ReactElement> = {
   '/pieces/new': <NewMyPieceScreen />,
@@ -93,8 +104,15 @@ function PiecesTab() {
   return user?.role === 'STUDENT' ? <MyPiecesScreen /> : <PiecesScreen />
 }
 
+/** The Pagos tab is one path with a screen per role. */
+function PaymentsTab() {
+  const { user } = useSession()
+  return user?.role === 'STUDENT' ? <MyPaymentsScreen /> : <PaymentsScreen />
+}
+
 /** Tabs that already have their screen; the others show the placeholder. */
 const TAB_SCREENS: Record<string, ReactElement> = {
+  '/payments': <PaymentsTab />,
   '/pieces': <PiecesTab />,
   '/slots': <SlotsScreen />,
   '/students': <StudentsScreen />,
@@ -164,6 +182,10 @@ function RoleRoutes() {
           })}
         {user.role === 'LEAD_TEACHER' &&
           SLOT_PATHS.map((path) => <Route key={path} path={path} element={SLOT_SCREENS[path]} />)}
+        {user.role === 'LEAD_TEACHER' &&
+          PAYMENT_PATHS.map((path) => (
+            <Route key={path} path={path} element={PAYMENT_SCREENS[path]} />
+          ))}
         {user.role !== 'STUDENT' &&
           TEACHER_PATHS.map((path) => (
             <Route key={path} path={path} element={TEACHER_SCREENS[path]} />

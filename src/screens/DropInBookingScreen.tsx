@@ -164,12 +164,25 @@ function DropInBookingForm({ student }: { student: StudentProfile }) {
     book.mutate(
       { slotId: selected.slotId, lessonDate: selected.lessonDate },
       {
-        onSuccess: () => {
+        onSuccess: (booking) => {
+          const booked = `Anotamos a ${student.name} ${lessonInSentence(selected)}.`
+          // DI-133: a new booking never has a prepayment; the notice points to Pagos and never blocks.
+          const unpaid = booking.prepaymentStatus === 'NOT_PREPAID'
           const state: StudentNavState = {
             ...(from ? { from } : {}),
             notice: {
               kind: 'success',
-              text: `Anotamos a ${student.name} ${lessonInSentence(selected)}.`,
+              text: unpaid ? `${booked} Queda sin pago previo: cuando pague, registralo en Pagos.` : booked,
+              ...(unpaid
+                ? {
+                    link: {
+                      to: `/payments/new?student=${student.id}`,
+                      label: 'Registrar pago',
+                      // DI-134: Back and Cancelar on the payment screen return to the ficha.
+                      state: { from: profilePath },
+                    },
+                  }
+                : {}),
             },
           }
           void navigate(profilePath, { replace: true, state })

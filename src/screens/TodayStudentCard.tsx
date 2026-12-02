@@ -4,6 +4,7 @@ import { Notice } from '../components/Notice'
 import { PhoneLink } from '../components/PhoneLink'
 import { StatusBadge } from '../components/StatusBadge'
 import { bookingTypeLabel } from '../lib/format'
+import { standingLabel } from '../lib/payments'
 import styles from './Today.module.css'
 import { TodayAttendance } from './TodayAttendance'
 import { TodayPieces } from './TodayPieces'
@@ -67,9 +68,16 @@ export function TodayStudentCard({
         </h2>
         <StatusBadge>{bookingTypeLabel(booking.type)}</StatusBadge>
       </div>
-      {booking.prepaymentStatus === 'NOT_PREPAID' && (
+      {(booking.prepaymentStatus === 'NOT_PREPAID' || booking.paymentStanding) && (
         <div className={styles.tags}>
-          <StatusBadge variant="filled">Sin pago previo</StatusBadge>
+          {booking.prepaymentStatus === 'NOT_PREPAID' && (
+            <StatusBadge variant="filled">Sin pago previo</StatusBadge>
+          )}
+          {booking.paymentStanding && (
+            <StatusBadge variant={booking.paymentStanding === 'IN_ARREARS' ? 'filled' : 'outline'}>
+              {standingLabel(booking.paymentStanding)}
+            </StatusBadge>
+          )}
         </div>
       )}
       <PhoneLink name={student.name} phone={student.phone} />

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { DisabledReason } from './DisabledReason'
+import { LoadMore } from './LoadMore'
 import { Notice } from './Notice'
 import { PhoneLink } from './PhoneLink'
 import { RadioCardGroup } from './RadioCardGroup'
@@ -184,5 +185,27 @@ describe('RadioCardGroup', () => {
       'Error: Elegí la modalidad.',
     )
     expect(screen.getByRole('radio', { name: /Lunes 10:00/ })).toBeChecked()
+  })
+})
+
+describe('LoadMore', () => {
+  const noop = () => undefined
+  const base = { hasNext: true, loading: false, error: false, staleCursor: false, onLoad: noop, onRefresh: noop }
+
+  it('DI88_saysPiezasByDefault', () => {
+    render(<LoadMore {...base} />)
+
+    expect(screen.getByRole('button', { name: 'Cargar más piezas' })).toBeInTheDocument()
+  })
+
+  it('RF37_usesTheNounOfTheList', () => {
+    const { rerender } = render(<LoadMore {...base} noun="pagos" />)
+    expect(screen.getByRole('button', { name: 'Cargar más pagos' })).toBeInTheDocument()
+
+    rerender(<LoadMore {...base} noun="pagos" loading />)
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando más pagos…')
+
+    rerender(<LoadMore {...base} noun="pagos" error />)
+    expect(screen.getByRole('alert')).toHaveTextContent('No pudimos cargar más pagos.')
   })
 })

@@ -308,7 +308,14 @@ describe('DropInBookingScreen: book', () => {
     const fetchFn = stubApi({
       ...baseRoutes,
       [POST]: () =>
-        jsonResponse(201, { id: 300, lessonDate: '2026-12-03', slotId: 4, status: 'SCHEDULED', type: 'DROP_IN' }),
+        jsonResponse(201, {
+          id: 300,
+          lessonDate: '2026-12-03',
+          slotId: 4,
+          status: 'SCHEDULED',
+          type: 'DROP_IN',
+          prepaymentStatus: 'NOT_PREPAID',
+        }),
     })
     renderDropIn({ queryClient })
     await chooseLesson(/Jue 3 de dic/)
@@ -318,7 +325,12 @@ describe('DropInBookingScreen: book', () => {
     expect(await screen.findByRole('heading', { name: 'Lucas Díaz' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/students\/13$/)
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Listo: Anotamos a Lucas Díaz el jueves 3 de diciembre, 18:00 a 20:00.',
+      'Listo: Anotamos a Lucas Díaz el jueves 3 de diciembre, 18:00 a 20:00. Queda sin pago previo: cuando pague, registralo en Pagos.',
+    )
+    // DI-133: information only, with a way to record the payment.
+    expect(within(screen.getByRole('status')).getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=13',
     )
     expect(await requestsTo(fetchFn, POST)[0]?.clone().json()).toEqual({ slotId: 4, lessonDate: '2026-12-03' })
     expect(
@@ -327,6 +339,31 @@ describe('DropInBookingScreen: book', () => {
         .find({ queryKey: ['lessons', { from: '2026-11-20', to: '2027-02-20', slotId: null }], exact: true }),
     ).toBeDefined()
     await waitFor(() => expect(requestsTo(fetchFn, SLOTS).length).toBeGreaterThanOrEqual(2))
+  })
+
+  it('DI134_theRecordPaymentLinkOfTheNoticeComesBackToTheFicha', async () => {
+    stubApi({
+      ...baseRoutes,
+      [POST]: () =>
+        jsonResponse(201, {
+          id: 300,
+          lessonDate: '2026-12-03',
+          slotId: 4,
+          status: 'SCHEDULED',
+          type: 'DROP_IN',
+          prepaymentStatus: 'NOT_PREPAID',
+        }),
+      'GET /api/v1/students/directory': () => jsonResponse(200, []),
+      'GET /api/v1/students/13/payable-items': () => jsonResponse(200, { enrollmentType: 'DROP_IN', periods: [], dropInBookings: [] }),
+    })
+    renderDropIn()
+    await chooseLesson(/Jue 3 de dic/)
+    await userEvent.click(bookButton())
+
+    const notice = await screen.findByRole('status')
+    await userEvent.click(within(notice).getByRole('link', { name: 'Registrar pago' }))
+
+    expect(await screen.findByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/students/13')
   })
 
   it('RF09_cancelGoesBackToTheProfile', async () => {
