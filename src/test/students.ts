@@ -97,6 +97,8 @@ export const luciaProfile = {
   enrollmentType: 'MONTHLY',
   monthlyStartDate: '2026-11-02',
   fixedSlot: fixedTuesday,
+  paymentStanding: 'UP_TO_DATE',
+  owedMonths: [],
   upcomingLessons: [lesson(101, '2026-11-24', 'FIXED'), lesson(102, '2026-12-01', 'FIXED')],
 }
 
@@ -107,6 +109,8 @@ export const luisProfile = {
   email: 'luis@ejemplo.com',
   phone: '11 5555-0102',
   fixedSlot: null,
+  paymentStanding: 'UP_TO_DATE',
+  owedMonths: [],
   upcomingLessons: [],
 }
 
@@ -119,6 +123,8 @@ export const lucasProfile = {
   enrollmentType: 'DROP_IN',
   monthlyStartDate: null,
   fixedSlot: null,
+  paymentStanding: null,
+  owedMonths: [],
   upcomingLessons: [
     lesson(201, '2026-11-26', 'DROP_IN', {
       slotId: 5,
@@ -136,4 +142,5 @@ export const brunoProfile = {
   email: 'bruno@ejemplo.com',
   phone: '11 5555-0105',
   active: false,
+  paymentStanding: null,
 }

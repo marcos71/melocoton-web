@@ -117,6 +117,58 @@ describe('TodayScreen', () => {
     expect(within(beto as HTMLElement).queryByText('Sin pago previo')).not.toBeInTheDocument()
   })
 
+  it('DI126_theLeadTeachersCardShowsAdeudaOrAlDiaOnlyWhenTheApiSendsTheStanding', async () => {
+    await openToday(
+      todayBody([
+        todayLesson(1, {
+          bookings: [
+            todayBooking(11, 'Ana G.', { paymentStanding: 'IN_ARREARS' }),
+            todayBooking(12, 'Beto M.', { paymentStanding: 'UP_TO_DATE' }),
+            todayBooking(13, 'Cora L.'),
+          ],
+        }),
+      ]),
+    )
+
+    const card = async (name: string) =>
+      within((await screen.findByRole('heading', { name })).closest('li') as HTMLElement)
+    const ana = await card('Ana G.')
+    expect(ana.getByText('Adeuda')).toBeInTheDocument()
+    expect(ana.queryByText('Al día')).not.toBeInTheDocument()
+    const beto = await card('Beto M.')
+    expect(beto.getByText('Al día')).toBeInTheDocument()
+    const cora = await card('Cora L.')
+    expect(cora.queryByText('Adeuda')).not.toBeInTheDocument()
+    expect(cora.queryByText('Al día')).not.toBeInTheDocument()
+  })
+
+  it('DI126_theAssistantTeachersCardShowsNoStanding', async () => {
+    await openToday(
+      todayBody([todayLesson(1, { bookings: [todayBooking(11, 'Ana G.')] })]),
+      'ASSISTANT_TEACHER',
+    )
+
+    const ana = within((await screen.findByRole('heading', { name: 'Ana G.' })).closest('li') as HTMLElement)
+    expect(ana.queryByText('Adeuda')).not.toBeInTheDocument()
+    expect(ana.queryByText('Al día')).not.toBeInTheDocument()
+  })
+
+  it('DI126_theStandingSitsNextToSinPagoPrevio', async () => {
+    await openToday(
+      todayBody([
+        todayLesson(1, {
+          bookings: [
+            todayBooking(11, 'Ana G.', { prepaymentStatus: 'NOT_PREPAID', paymentStanding: 'IN_ARREARS' }),
+          ],
+        }),
+      ]),
+    )
+
+    const ana = within((await screen.findByRole('heading', { name: 'Ana G.' })).closest('li') as HTMLElement)
+    expect(ana.getByText('Sin pago previo')).toBeInTheDocument()
+    expect(ana.getByText('Adeuda')).toBeInTheDocument()
+  })
+
   it('DI92_cardHeaderHoldsNameAndTypeInTheSameRow', async () => {
     await openToday(
       todayBody([

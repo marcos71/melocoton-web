@@ -34,7 +34,7 @@ export function Notice({ kind, text, items, footer, link, onClose }: NoticeProps
         )}
         {footer && <p className={styles.text}>{footer}</p>}
         {link && (
-          <Link className={styles.link} to={link.to}>
+          <Link className={styles.link} to={link.to} state={link.state}>
             {link.label}
           </Link>
         )}

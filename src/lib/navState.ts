@@ -8,7 +8,7 @@ export type NoticeData = {
   items?: string[]
   /** A closing sentence after the list, before the link. */
   footer?: string
-  link?: { to: string; label: string }
+  link?: { to: string; label: string; state?: StudentNavState }
 }
 
 export type StudentNavState = {
@@ -36,4 +36,10 @@ export function noticeFromState(state: unknown): NoticeData | null {
 export function listFromState(state: unknown, tab = '/students'): string | null {
   const from = (state as StudentNavState | null)?.from
   return typeof from === 'string' && new RegExp(`^${tab}(\\?|$)`).test(from) ? from : null
+}
+
+/** The ficha a screen was opened from (`/students/12`): only a student's own path is accepted (DI-134). */
+export function fichaFromState(state: unknown): string | null {
+  const from = (state as StudentNavState | null)?.from
+  return typeof from === 'string' && /^\/students\/\d+$/.test(from) ? from : null
 }
