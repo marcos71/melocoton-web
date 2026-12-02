@@ -91,6 +91,20 @@ describe('StudentsScreen', () => {
     expect(await screen.findByText('1 alumno')).toBeInTheDocument()
   })
 
+  it('DI139_modalityAndSlotShareOneRow', async () => {
+    stubApi({ [LIST]: () => jsonResponse(200, [luciaItem]), [SLOTS]: () => jsonResponse(200, []) })
+    renderList()
+    await screen.findByText('1 alumno')
+
+    // The closest box that holds both selects, however deep SelectField nests them.
+    const slotSelect = screen.getByLabelText('Turno fijo')
+    let pair = screen.getByLabelText('Modalidad').parentElement
+    while (pair && !pair.contains(slotSelect)) pair = pair.parentElement
+    expect(pair).not.toBeNull()
+    expect(pair).not.toContainElement(screen.getByLabelText('Buscar por nombre'))
+    expect(pair).not.toContainElement(screen.getByRole('group', { name: 'Filtrar por estado' }))
+  })
+
   it('RF04_theStatusModalityAndSlotFiltersLiveInTheUrlAndInTheRequest', async () => {
     const fetchFn = stubApi({
       [LIST]: () => jsonResponse(200, [luciaItem]),

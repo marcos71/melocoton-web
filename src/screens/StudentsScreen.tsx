@@ -187,38 +187,40 @@ export function StudentsScreen() {
           value={status}
           onChange={(value) => setParam('status', value === 'active' ? null : value)}
         />
-        <SelectField
-          label="Modalidad"
-          value={type ?? ''}
-          onChange={(event) => setParam('type', event.target.value || null)}
-        >
-          <option value="">Todas</option>
-          <option value="monthly">Mensual</option>
-          <option value="drop-in">Clase suelta</option>
-        </SelectField>
-        <div className={styles.slotFilter}>
+        <div className={styles.pair}>
           <SelectField
-            label="Turno fijo"
-            value={slot !== null ? String(slot) : ''}
-            disabled={slots.isError}
-            aria-describedby={slots.isError ? 'slots-error' : undefined}
-            onChange={(event) => setParam('slot', event.target.value || null)}
+            label="Modalidad"
+            value={type ?? ''}
+            onChange={(event) => setParam('type', event.target.value || null)}
           >
-            <option value="">Todos</option>
-            {options.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
+            <option value="">Todas</option>
+            <option value="monthly">Mensual</option>
+            <option value="drop-in">Clase suelta</option>
           </SelectField>
-          {slots.isError && (
-            <p id="slots-error" className={styles.slotsError}>
-              No se pudieron cargar los turnos.{' '}
-              <button type="button" className={styles.linkButton} onClick={() => void slots.refetch()}>
-                Reintentar
-              </button>
-            </p>
-          )}
+          <div className={styles.slotFilter}>
+            <SelectField
+              label="Turno fijo"
+              value={slot !== null ? String(slot) : ''}
+              disabled={slots.isError}
+              aria-describedby={slots.isError ? 'slots-error' : undefined}
+              onChange={(event) => setParam('slot', event.target.value || null)}
+            >
+              <option value="">Todos</option>
+              {options.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </SelectField>
+            {slots.isError && (
+              <p id="slots-error" className={styles.slotsError}>
+                No se pudieron cargar los turnos.{' '}
+                <button type="button" className={styles.linkButton} onClick={() => void slots.refetch()}>
+                  Reintentar
+                </button>
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
