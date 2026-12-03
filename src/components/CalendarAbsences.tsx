@@ -1,0 +1,127 @@
+import { Link } from 'react-router'
+import { readErrorText } from '../api/actionErrors'
+import { useMakeupCandidatesQuery, type MakeupCandidate, type Who } from '../api/makeups'
+import { attendanceLabel } from '../lib/attendance'
+import { formatNumericDate } from '../lib/calendarMonth'
+import { formatLessonDate } from '../lib/format'
+import {
+  candidateUnavailableReason,
+  OFFLINE_REQUEST_REASON,
+  requestBlock,
+  type Voice,
+} from '../lib/makeups'
+import { workshopToday } from '../lib/workshopTime'
+import screenStyles from '../screens/Screen.module.css'
+import styles from './CalendarView.module.css'
+import { DisabledReason } from './DisabledReason'
+import { QueryError } from './QueryError'
+import { StatusBadge } from './StatusBadge'
+
+export type PaymentSituation = {
+  standing: 'UP_TO_DATE' | 'IN_ARREARS' | null
+  owedMonths: readonly string[]
+}
+
+type CalendarAbsencesProps = {
+  who: Who
+  voice: Voice
+  payment: PaymentSituation | null
+  hasOpenRequest: boolean
+  /** A reason that stops every request, such as an inactive student. */
+  blockedReason?: string
+  online: boolean
+  now: Date
+  requestPath: (bookingId: number) => string
+}
+
+const TEXTS = {
+  student: {
+    loading: 'Cargando tus ausencias…',
+    error: 'No pudimos cargar tus ausencias',
+    deadline: (date: string) => `Podés pedirla hasta el ${date}`,
+  },
+  teacher: {
+    loading: 'Cargando las ausencias…',
+    error: 'No pudimos cargar las ausencias',
+    deadline: (date: string) => `Se puede pedir hasta el ${date}`,
+  },
+}
+
+// The cards only show the reason: the way out is the flow's own notice.
+const NO_LINKS = { payments: '', requests: '' }
+
+/** The first reason this absence cannot be requested now, checked in the order of CU-07. */
+function absenceBlockReason(
+  candidate: MakeupCandidate,
+  { voice, payment, hasOpenRequest, blockedReason, online, now }: Omit<CalendarAbsencesProps, 'who' | 'requestPath'>,
+): string | null {
+  return (
+    blockedReason ??
+    requestBlock(
+      {
+        standing: payment?.standing ?? null,
+        owedMonths: payment?.owedMonths ?? [],
+        hasOpenRequest,
+        online: true,
+      },
+      voice,
+      NO_LINKS,
+    )?.reason ??
+    candidateUnavailableReason(candidate, workshopToday(now), voice) ??
+    (online ? null : OFFLINE_REQUEST_REASON)
+  )
+}
+
+/** DI-48: the absences that can still be recovered, above the month. Hidden when there are none. */
+export function CalendarAbsences(props: CalendarAbsencesProps) {
+  const { who, voice, requestPath } = props
+  const candidates = useMakeupCandidatesQuery(who)
+  const texts = TEXTS[voice]
+
+  if (candidates.isSuccess && candidates.data.length === 0) return null
+
+  return (
+    <section className={styles.section} aria-labelledby="absences-title">
+      <h2 id="absences-title" className={styles.sectionTitle}>
+        Ausencias a recuperar
+      </h2>
+      {candidates.isPending && <p role="status">{texts.loading}</p>}
+      {candidates.isError && (
+        <QueryError
+          title={texts.error}
+          reason={readErrorText(candidates.error)}
+          onRetry={() => void candidates.refetch()}
+          retrying={candidates.isFetching}
+        />
+      )}
+      {candidates.isSuccess && (
+        <ul className={styles.list}>
+          {candidates.data.map((candidate) => {
+            const reason = absenceBlockReason(candidate, props)
+            return (
+              <li key={candidate.bookingId} className={styles.card}>
+                <div className={styles.cardTop}>
+                  <span className={styles.cardTitle}>{formatLessonDate(candidate.lessonDate)}</span>
+                  <StatusBadge>{attendanceLabel('ABSENT_RECOVERABLE')}</StatusBadge>
+                </div>
+                <p className={styles.muted}>{texts.deadline(formatNumericDate(candidate.requestDeadline))}</p>
+                {reason === null ? (
+                  <Link
+                    className={`${screenStyles.secondaryButton} ${styles.cardAction}`}
+                    to={requestPath(candidate.bookingId)}
+                  >
+                    Pedir recuperación
+                  </Link>
+                ) : (
+                  <div className={styles.cardActionDisabled}>
+                    <DisabledReason label="Pedir recuperación" reason={reason} />
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}

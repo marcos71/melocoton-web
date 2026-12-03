@@ -9,7 +9,7 @@ import { markLabel, type AttendanceStatus } from './attendance'
 export const LATE_HINT =
   'Nadie marcó la asistencia de estas clases. Podés cargarla hasta 30 días después de la clase; una vez marcada, no se puede corregir.'
 
-export const ALL_MARKED_TEXT = 'Listo: no quedan reservas sin registrar en los últimos 30 días.'
+export const ALL_MARKED_TEXT = 'Listo: no queda asistencia sin marcar en los últimos 30 días.'
 
 /** One sentence that is true whether the call saved or not. */
 export const LATE_TIMEOUT_TEXT =

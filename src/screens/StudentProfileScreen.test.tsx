@@ -173,6 +173,47 @@ describe('StudentProfileScreen: monthly student', () => {
   })
 })
 
+describe('StudentProfileScreen: make-up buttons (T-a)', () => {
+  it('CU07_monthlyFileLinksToCalendarAndRequest', async () => {
+    stubApi(profileRoute(11, luciaProfile))
+    renderProfile(11)
+
+    await screen.findByRole('heading', { name: 'Lucía Pérez' })
+    const lessons = screen.getByRole('region', { name: 'Próximas clases' })
+    expect(within(lessons).getByRole('link', { name: 'Ver calendario' })).toHaveAttribute(
+      'href',
+      '/students/11/calendar',
+    )
+    expect(within(lessons).getByRole('link', { name: 'Pedir recuperación' })).toHaveAttribute(
+      'href',
+      '/students/11/makeup',
+    )
+  })
+
+  it('CU07_inactiveStudentRequestIsInactiveWithReason', async () => {
+    stubApi(profileRoute(14, brunoProfile))
+    renderProfile(14)
+
+    await screen.findByRole('heading', { name: 'Bruno Ríos' })
+    const request = screen.getByRole('button', { name: 'Pedir recuperación' })
+    expect(request).toHaveAttribute('aria-disabled', 'true')
+    expect(request).toHaveAccessibleDescription(
+      'El alumno está inactivo: no se le asignan turnos ni clases.',
+    )
+    expect(screen.queryByRole('link', { name: 'Pedir recuperación' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver calendario' })).toHaveAttribute('href', '/students/14/calendar')
+  })
+
+  it('CU07_dropInFileHasNoMakeupButtons', async () => {
+    stubApi(profileRoute(13, lucasProfile))
+    renderProfile(13)
+
+    await screen.findByRole('heading', { name: 'Lucas Díaz' })
+    expect(screen.queryByText('Pedir recuperación')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ver calendario')).not.toBeInTheDocument()
+  })
+})
+
 describe('StudentProfileScreen: drop-in student', () => {
   it('RF09_showsNoFixedSlotSectionAndOffersToBookADropInClass', async () => {
     stubApi(profileRoute(13, lucasProfile))

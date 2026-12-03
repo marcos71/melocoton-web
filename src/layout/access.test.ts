@@ -101,3 +101,38 @@ describe('canUsePath: pending', () => {
     expect(canUsePath('STUDENT', '/pending')).toBe(false)
   })
 })
+
+describe('canUsePath: make-ups', () => {
+  const resolvePaths = [
+    '/pending/makeup-requests/1',
+    '/pending/makeup-requests/1/reject',
+    '/pending/makeup-requests/1/counter-propose',
+  ]
+  const studentPaths = ['/students/1/calendar', '/students/1/makeup']
+
+  it.each([...resolvePaths, ...studentPaths])('RF16_theLeadTeacherOpens_%s', (path) => {
+    expect(canUsePath('LEAD_TEACHER', path)).toBe(true)
+    expect(canUsePath('LEAD_TEACHER', `${path}?x=1`)).toBe(true)
+  })
+
+  it.each([...resolvePaths, ...studentPaths])('RF02_theAssistantTeacherCannotOpen_%s', (path) => {
+    expect(canUsePath('ASSISTANT_TEACHER', path)).toBe(false)
+  })
+
+  it.each(resolvePaths)('RF02_aStudentCannotOpen_%s', (path) => {
+    expect(canUsePath('STUDENT', path)).toBe(false)
+  })
+
+  it('CU07_onlyTheStudentOpensTheRequestScreenOfTheCalendar', () => {
+    expect(canUsePath('STUDENT', '/calendar')).toBe(true)
+    expect(canUsePath('STUDENT', '/calendar/makeup?absence=3')).toBe(true)
+    expect(canUsePath('LEAD_TEACHER', '/calendar/makeup')).toBe(false)
+    expect(canUsePath('ASSISTANT_TEACHER', '/calendar/makeup')).toBe(false)
+  })
+
+  it('RF16_aMakeupPathNeverMatchesOtherShapes', () => {
+    expect(canUsePath('LEAD_TEACHER', '/pending/makeup-requests')).toBe(false)
+    expect(canUsePath('LEAD_TEACHER', '/pending/makeup-requests/1/approve')).toBe(false)
+    expect(canUsePath('LEAD_TEACHER', '/students/1/calendar/more')).toBe(false)
+  })
+})

@@ -17,11 +17,108 @@ function item(bookingId: number, name: string, lessonDate: string, phone = '11 5
   }
 }
 
-function pendingBody(items: ReturnType<typeof item>[]) {
-  return { total: items.length, unrecordedBookings: { count: items.length, items } }
+function request(id: number, name: string, standing: 'UP_TO_DATE' | 'IN_ARREARS' | null = null) {
+  return {
+    id,
+    createdAt: '2026-10-30T15:00:00Z',
+    student: { id, name },
+    original: { bookingId: 100 + id, lessonDate: '2026-10-22' },
+    target: { slotId: 3, lessonDate: '2026-11-12', startTime: '10:00', endTime: '12:00' },
+    paymentStanding: standing,
+  }
+}
+
+function pendingBody(items: ReturnType<typeof item>[], requests: ReturnType<typeof request>[] = []) {
+  return {
+    total: items.length + requests.length,
+    makeupRequests: { count: requests.length, items: requests },
+    unrecordedBookings: { count: items.length, items },
+  }
 }
 
 afterEach(() => onlineManager.setOnline(true))
+
+describe('PendingScreen: make-up requests (T-d)', () => {
+  const requestsGroup = () => screen.findByRole('region', { name: /Solicitudes de recuperación/ })
+
+  it('DI140_requestsKeepTheApiOrder', async () => {
+    stubApi({
+      [PENDING]: () =>
+        jsonResponse(200, pendingBody([], [request(2, 'Zoe Paz'), request(1, 'Ana Gil')])),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    const group = await requestsGroup()
+    expect(within(group).getByRole('heading', { name: 'Solicitudes de recuperación (2)', level: 2 })).toBeInTheDocument()
+    expect(within(group).getByText(/arriba, la que vence primero/)).toBeInTheDocument()
+    const names = within(group).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    expect(names).toEqual(['Zoe Paz', 'Ana Gil'])
+    const card = within(group).getAllByRole('listitem')[0] as HTMLElement
+    expect(card).toHaveTextContent('Ausencia del Jue 22 de oct')
+    expect(card).toHaveTextContent('Pide: Jue 12 de nov, 10:00 a 12:00')
+    expect(card).toHaveTextContent('Pedida el 30/10')
+    // The group goes above "Asistencia sin marcar".
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Solicitudes de recuperación (2)', 'Asistencia sin marcar (0)'])
+  })
+
+  it('DI154_assistantTeacherDoesNotSeeTheRequestsGroup', async () => {
+    stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([], [request(1, 'Ana Gil')])) })
+    renderApp({ role: 'ASSISTANT_TEACHER', path: '/pending' })
+
+    await screen.findByRole('heading', { name: 'Asistencia sin marcar (0)' })
+    expect(screen.queryByText(/Solicitudes de recuperación/)).not.toBeInTheDocument()
+  })
+
+  it('DI154_showsPaymentStandingAsText', async () => {
+    stubApi({
+      [PENDING]: () =>
+        jsonResponse(
+          200,
+          pendingBody([], [request(1, 'Ana Gil', 'IN_ARREARS'), request(2, 'Zoe Paz', 'UP_TO_DATE'), request(3, 'Eva Roca')]),
+        ),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    const cards = within(await requestsGroup()).getAllByRole('listitem')
+    expect(cards[0]).toHaveTextContent('Pago: Adeuda')
+    expect(cards[0]).not.toHaveTextContent('Error')
+    expect(cards[1]).toHaveTextContent('Pago: Al día')
+    expect(cards[2]).not.toHaveTextContent('Pago:')
+  })
+
+  it('DI96_emptyRequestsText', async () => {
+    stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([])) })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    const group = await requestsGroup()
+    expect(
+      within(group).getByText('No hay solicitudes pendientes. Cuando alguien pida una recuperación, aparece acá.'),
+    ).toBeInTheDocument()
+  })
+
+  it('DI96_resolveOpensTheDetail', async () => {
+    stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([], [request(7, 'Ana Gil')])) })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    const link = await screen.findByRole('link', { name: 'Resolver la solicitud de Ana Gil' })
+    expect(link).toHaveAttribute('href', '/pending/makeup-requests/7')
+    expect(link).toHaveTextContent('Resolver')
+  })
+
+  it('DI96_showsTheNoticeFromTheRouterState', async () => {
+    stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([])) })
+    renderApp({
+      role: 'LEAD_TEACHER',
+      path: '/pending',
+      state: { notice: { kind: 'success', text: 'Aprobada. Reservamos lugar a Lucía P.' } },
+    })
+
+    expect(await screen.findByText(/Aprobada\. Reservamos lugar a Lucía P\./)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Cerrar/ }))
+    expect(screen.queryByText(/Reservamos lugar/)).not.toBeInTheDocument()
+  })
+})
 
 describe('PendingScreen', () => {
   it('DI94_showsTheUnrecordedBookingsInTheOrderOfTheApi', async () => {
@@ -32,7 +129,7 @@ describe('PendingScreen', () => {
     renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
 
     expect(await screen.findByRole('heading', { name: 'Pendientes', level: 1 })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'Reservas sin registrar (2)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Asistencia sin marcar (2)' })).toBeInTheDocument()
     expect(screen.getByText(LATE_HINT)).toBeInTheDocument()
     const rows = screen.getAllByRole('listitem').filter((row) => within(row).queryByText(/Sin registrar/))
     expect(rows.map((row) => within(row).getByText(/Paz|Gil/).textContent)).toEqual(['Zoe Paz', 'Ana Gil'])
@@ -69,7 +166,7 @@ describe('PendingScreen', () => {
     const before = requestsTo(fetchFn, PENDING).length
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Reservas sin registrar (0)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Asistencia sin marcar (0)' })).toBeInTheDocument()
     expect(requestsTo(fetchFn, PENDING).length).toBeGreaterThan(before)
   })
 
@@ -77,9 +174,9 @@ describe('PendingScreen', () => {
     stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([])) })
     renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
 
-    expect(await screen.findByRole('heading', { name: 'Reservas sin registrar (0)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Asistencia sin marcar (0)' })).toBeInTheDocument()
     expect(
-      screen.getByText('No quedaron reservas sin registrar en los últimos 30 días.'),
+      screen.getByText('No quedó asistencia sin marcar en los últimos 30 días.'),
     ).toBeInTheDocument()
   })
 
@@ -209,7 +306,7 @@ describe('PendingScreen', () => {
 
       const saved = await screen.findByText('Guardado. Ana Gil quedó Presente.')
 
-      expect(await screen.findByRole('heading', { name: 'Reservas sin registrar (1)' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Asistencia sin marcar (1)' })).toBeInTheDocument()
       const row = screen.getAllByRole('listitem')[0] as HTMLElement
       expect(within(row).getByText('Ana Gil')).toBeInTheDocument()
       expect(within(row).getByText('Presente')).toBeInTheDocument()
@@ -246,7 +343,7 @@ describe('PendingScreen', () => {
       expect(text).toHaveAttribute('role', 'status')
       expect(screen.queryByText(/Esta reserva ya no está sin registrar/)).not.toBeInTheDocument()
       await waitFor(() =>
-        expect(screen.getByRole('heading', { name: 'Reservas sin registrar (1)' })).toBeInTheDocument(),
+        expect(screen.getByRole('heading', { name: 'Asistencia sin marcar (1)' })).toBeInTheDocument(),
       )
       const row = screen.getAllByRole('listitem')[0] as HTMLElement
       expect(within(row).queryByText('Error:')).not.toBeInTheDocument()
@@ -268,7 +365,7 @@ describe('PendingScreen', () => {
 
       expect(await screen.findByText(message)).toBeInTheDocument()
       await waitFor(() =>
-        expect(screen.getByRole('heading', { name: 'Reservas sin registrar (1)' })).toBeInTheDocument(),
+        expect(screen.getByRole('heading', { name: 'Asistencia sin marcar (1)' })).toBeInTheDocument(),
       )
       const row = screen.getAllByRole('listitem')[0] as HTMLElement
       expect(within(row).getByText('Ana Gil')).toBeInTheDocument()
@@ -311,7 +408,7 @@ describe('PendingScreen', () => {
       expect(await screen.findByText(ALL_MARKED_TEXT)).toBeInTheDocument()
       expect(screen.getByText('Guardado. Ana Gil quedó Presente.')).toBeInTheDocument()
       expect(screen.queryByText(LATE_HINT)).not.toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Reservas sin registrar (0)' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Asistencia sin marcar (0)' })).toBeInTheDocument()
     })
 
     /** The first list loads; every later one fails, as when the connection drops after the mark. */
@@ -344,7 +441,7 @@ describe('PendingScreen', () => {
 
       expect(screen.getByText('Guardado. Ana Gil quedó Presente.')).toBeInTheDocument()
       expect(screen.queryByText(/No pudimos cargar los pendientes/)).not.toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Reservas sin registrar (2)' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Asistencia sin marcar (2)' })).toBeInTheDocument()
       const zoeRow = screen.getAllByRole('listitem')[1] as HTMLElement
       expect(within(zoeRow).getByRole('button', { name: 'Presente' })).toBeEnabled()
     })

@@ -56,13 +56,14 @@ describe('payment routes', () => {
     'CP22_aStudentTyping_%s_GoesHomeWithoutCallingTheApi',
     async (path) => {
       const fetchFn = stubApi({
-        'GET /api/v1/students/me/home': () => new Promise<Response>(() => {}),
+        'GET /api/v1/students/me/makeup-requests': () => jsonResponse(200, []),
       })
       renderApp({ role: 'STUDENT', path })
 
       expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
       expect(screen.getByTestId('location')).toHaveTextContent('/home')
-      expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/home'])
+      // Only what Inicio itself reads: the payment screens were never opened.
+      expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/makeup-requests'])
     },
   )
 })

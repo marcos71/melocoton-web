@@ -4,6 +4,8 @@ import { RedirectIfAuthenticated, RequireSession } from './auth/guards'
 import { useSession } from './auth/session'
 import {
   ADMIN_PATHS,
+  CALENDAR_PATHS,
+  MAKEUP_REQUEST_PATHS,
   PAYMENT_PATHS,
   PIECE_PATHS,
   SLOT_PATHS,
@@ -17,6 +19,8 @@ import { PublicLayout } from './layout/PublicLayout'
 import { TABS_BY_ROLE } from './layout/tabs'
 import { AdminScreen } from './screens/AdminScreen'
 import { AssistantTeachersScreen } from './screens/AssistantTeachersScreen'
+import { CalendarScreen } from './screens/CalendarScreen'
+import { CounterProposeScreen } from './screens/CounterProposeScreen'
 import { ComingSoonScreen } from './screens/ComingSoonScreen'
 import { ForgotPasswordScreen } from './screens/ForgotPasswordScreen'
 import { HealthScreen } from './screens/HealthScreen'
@@ -26,7 +30,9 @@ import { EditPieceScreen } from './screens/EditPieceScreen'
 import { EditSlotScreen } from './screens/EditSlotScreen'
 import { EditStudentScreen } from './screens/EditStudentScreen'
 import { FixedSlotScreen } from './screens/FixedSlotScreen'
+import { HomeScreen } from './screens/HomeScreen'
 import { LoginScreen } from './screens/LoginScreen'
+import { MakeupRequestScreen } from './screens/MakeupRequestScreen'
 import { MyPaymentsScreen } from './screens/MyPaymentsScreen'
 import { MyPieceScreen } from './screens/MyPieceScreen'
 import { MyPiecesScreen } from './screens/MyPiecesScreen'
@@ -40,10 +46,14 @@ import { PendingScreen } from './screens/PendingScreen'
 import { PieceScreen } from './screens/PieceScreen'
 import { PiecesScreen } from './screens/PiecesScreen'
 import { RecordPaymentScreen } from './screens/RecordPaymentScreen'
+import { RejectMakeupRequestScreen } from './screens/RejectMakeupRequestScreen'
+import { RequestMakeupScreen } from './screens/RequestMakeupScreen'
 import { SetPasswordScreen } from './screens/SetPasswordScreen'
 import { SlotsScreen } from './screens/SlotsScreen'
+import { StudentCalendarScreen } from './screens/StudentCalendarScreen'
 import { StudentPaymentsScreen } from './screens/StudentPaymentsScreen'
 import { StudentProfileScreen } from './screens/StudentProfileScreen'
+import { StudentRequestMakeupScreen } from './screens/StudentRequestMakeupScreen'
 import { StudentsScreen } from './screens/StudentsScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { VoidPieceScreen } from './screens/VoidPieceScreen'
@@ -64,6 +74,8 @@ const STUDENT_SCREENS: Partial<Record<(typeof STUDENT_PATHS)[number], ReactEleme
   '/students/:id/edit': <EditStudentScreen />,
   '/students/:id/fixed-slot': <FixedSlotScreen />,
   '/students/:id/drop-in/new': <DropInBookingScreen />,
+  '/students/:id/calendar': <StudentCalendarScreen />,
+  '/students/:id/makeup': <StudentRequestMakeupScreen />,
 }
 
 /** Screens of the Turnos tab beyond the list (DI-62): the lead teacher only. */
@@ -98,6 +110,18 @@ const TEACHER_SCREENS: Record<(typeof TEACHER_PATHS)[number], ReactElement> = {
   '/pending': <PendingScreen />,
 }
 
+/** The student asks for a make-up from their calendar (CU-07). */
+const CALENDAR_SCREENS: Record<(typeof CALENDAR_PATHS)[number], ReactElement> = {
+  '/calendar/makeup': <RequestMakeupScreen />,
+}
+
+/** The lead teacher resolves the requests listed in Pendientes (RF-16, RF-57). */
+const MAKEUP_REQUEST_SCREENS: Record<(typeof MAKEUP_REQUEST_PATHS)[number], ReactElement> = {
+  '/pending/makeup-requests/:id': <MakeupRequestScreen />,
+  '/pending/makeup-requests/:id/reject': <RejectMakeupRequestScreen />,
+  '/pending/makeup-requests/:id/counter-propose': <CounterProposeScreen />,
+}
+
 /** The Piezas tab is one path with a screen per role. */
 function PiecesTab() {
   const { user } = useSession()
@@ -112,6 +136,8 @@ function PaymentsTab() {
 
 /** Tabs that already have their screen; the others show the placeholder. */
 const TAB_SCREENS: Record<string, ReactElement> = {
+  '/calendar': <CalendarScreen />,
+  '/home': <HomeScreen />,
   '/payments': <PaymentsTab />,
   '/pieces': <PiecesTab />,
   '/slots': <SlotsScreen />,
@@ -185,6 +211,14 @@ function RoleRoutes() {
         {user.role === 'LEAD_TEACHER' &&
           PAYMENT_PATHS.map((path) => (
             <Route key={path} path={path} element={PAYMENT_SCREENS[path]} />
+          ))}
+        {user.role === 'LEAD_TEACHER' &&
+          MAKEUP_REQUEST_PATHS.map((path) => (
+            <Route key={path} path={path} element={MAKEUP_REQUEST_SCREENS[path]} />
+          ))}
+        {user.role === 'STUDENT' &&
+          CALENDAR_PATHS.map((path) => (
+            <Route key={path} path={path} element={CALENDAR_SCREENS[path]} />
           ))}
         {user.role !== 'STUDENT' &&
           TEACHER_PATHS.map((path) => (

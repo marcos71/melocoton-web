@@ -40,7 +40,7 @@ describe('AppLayout', () => {
     expect(tabLabels()).toEqual(['Hoy', 'Piezas'])
   })
 
-  it('tabsOpenAComingSoonPlaceholder', async () => {
+  it('RF12_theCalendarioTabOpensItsScreen', async () => {
     renderApp({ role: 'STUDENT' })
     await screen.findByRole('heading', { name: 'Inicio' })
 
@@ -51,7 +51,7 @@ describe('AppLayout', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Calendario' })).toBeInTheDocument()
-    expect(screen.getByText(/Próximamente/)).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/calendar')
   })
 
   it('RF02_aPathOfAnotherRoleGoesToTheRoleHome', async () => {
