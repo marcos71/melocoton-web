@@ -18,6 +18,8 @@ export const STUDENT_PATHS = [
   '/students/:id/edit',
   '/students/:id/fixed-slot',
   '/students/:id/drop-in/new',
+  '/students/:id/calendar',
+  '/students/:id/makeup',
 ] as const
 
 /** Routes of the Turnos tab beyond the list (docs/pantallas_turnos.md, 1.2): the lead teacher only. */
@@ -31,6 +33,16 @@ export const TEACHER_PIECE_PATHS = [...PIECE_PATHS, '/pieces/:id/void'] as const
 
 /** Routes of the Pagos tab beyond the list (DI-129, DI-130): the lead teacher only. */
 export const PAYMENT_PATHS = ['/payments/new', '/payments/students/:id'] as const
+
+/** Routes of the Calendario tab beyond the calendar itself: the student asks for a make-up (CU-07). */
+export const CALENDAR_PATHS = ['/calendar/makeup'] as const
+
+/** Resolving make-up requests (RF-16, RF-57, DI-154): the lead teacher only, reached from Pendientes. */
+export const MAKEUP_REQUEST_PATHS = [
+  '/pending/makeup-requests/:id',
+  '/pending/makeup-requests/:id/reject',
+  '/pending/makeup-requests/:id/counter-propose',
+] as const
 
 /** Screens both teachers reach from the account menu (DI-94): the pending items. */
 export const TEACHER_PATHS = ['/pending'] as const
@@ -51,11 +63,12 @@ export function allowedPaths(role: Role): string[] {
         ...PAYMENT_PATHS,
         ...TEACHER_PIECE_PATHS,
         ...TEACHER_PATHS,
+        ...MAKEUP_REQUEST_PATHS,
       ]
     case 'ASSISTANT_TEACHER':
       return [...tabs, ...TEACHER_PIECE_PATHS, ...TEACHER_PATHS]
     case 'STUDENT':
-      return [...tabs, ...PIECE_PATHS]
+      return [...tabs, ...PIECE_PATHS, ...CALENDAR_PATHS]
   }
 }
 

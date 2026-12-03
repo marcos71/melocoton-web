@@ -253,6 +253,29 @@ function Profile({ student }: { student: StudentProfile }) {
             Próximas clases
           </h2>
 
+          {monthly && (
+            <div className={styles.buttonRow}>
+              <Link
+                className={screenStyles.secondaryButton}
+                to={`/students/${student.id}/calendar`}
+                state={childState}
+              >
+                Ver calendario
+              </Link>
+              {student.active ? (
+                <Link
+                  className={screenStyles.secondaryButton}
+                  to={`/students/${student.id}/makeup`}
+                  state={childState}
+                >
+                  Pedir recuperación
+                </Link>
+              ) : (
+                <DisabledReason label="Pedir recuperación" reason={INACTIVE_REASON} />
+              )}
+            </div>
+          )}
+
           {dropIn &&
             (student.active ? (
               <Link

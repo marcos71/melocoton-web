@@ -97,3 +97,11 @@
   border: 2px solid var(--color-ink);
   border-radius: 0.5rem;
 }
+
+.row h3 {
+  margin: 0;
+}
+
+.fullWidth {
+  align-self: stretch;
+}

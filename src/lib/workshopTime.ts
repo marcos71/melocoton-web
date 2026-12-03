@@ -32,6 +32,27 @@ export function lessonStarted(lessonDate: string, startTime: string, now: Date):
   return startTime <= current.time
 }
 
+/** The minutes of a calendar date (yyyy-MM-dd) and a time (HH:mm), read as UTC so zones never get in. */
+function wallClockMinutes(date: string, time: string): number {
+  const { year, month, day } = parseDate(date)
+  const [hours = 0, minutes = 0] = time.split(':').map(Number)
+  return Date.UTC(year, month - 1, day, hours, minutes) / 60_000
+}
+
+/**
+ * Minutes from now until a class begins, both read on the workshop's wall clock. Negative once it
+ * has begun.
+ */
+export function minutesUntilStart(lessonDate: string, startTime: string, now: Date): number {
+  const current = workshopNow(now)
+  return wallClockMinutes(lessonDate, startTime) - wallClockMinutes(current.date, current.time)
+}
+
+/** RN-08: a make-up cancelled less than 24 hours before it begins does not give the recovery back. */
+export function isLateCancellation(lessonDate: string, startTime: string, now: Date): boolean {
+  return minutesUntilStart(lessonDate, startTime, now) < 24 * 60
+}
+
 function pad(value: number): string {
   return String(value).padStart(2, '0')
 }

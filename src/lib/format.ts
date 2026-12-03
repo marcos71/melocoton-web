@@ -90,6 +90,12 @@ export function formatLongDate(date: string): string {
   return `${DAYS[isoWeekday - 1]} ${day} de ${MONTHS[month - 1]}`
 }
 
+/** "martes 10 de nov", for the sentence of a confirmation. */
+export function formatWeekdayDate(date: string): string {
+  const { month, day, isoWeekday } = parts(date)
+  return `${DAYS[isoWeekday - 1]} ${day} de ${SHORT_MONTHS[month - 1]}`
+}
+
 /** "2 de nov de 2026". */
 export function formatDate(date: string): string {
   const { year, month, day } = parts(date)
