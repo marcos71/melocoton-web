@@ -51,6 +51,26 @@ export function standingLabel(standing: PaymentStanding): string {
   return standing === 'UP_TO_DATE' ? 'Al día' : 'Adeuda'
 }
 
+type DebtProfile = {
+  active: boolean
+  enrollmentType: 'MONTHLY' | 'DROP_IN'
+  monthlyStartDate?: string | null
+  owedMonths: readonly string[]
+}
+
+/**
+ * The owed months that come from a closed monthly span (DI-175): all of them for a drop-in
+ * student, those before the current span's start for a monthly one. An inactive student has none
+ * to block, since no action is offered to them.
+ */
+export function closedSpanDebt(student: DebtProfile): string[] {
+  if (!student.active) return []
+  if (student.enrollmentType === 'DROP_IN') return [...student.owedMonths]
+  const startMonth = student.monthlyStartDate?.slice(0, 7)
+  if (!startMonth) return []
+  return student.owedMonths.filter((month) => month < startMonth)
+}
+
 export function prepaymentLabel(status: PrepaymentStatus): string {
   return status === 'PREPAID' ? 'Con pago previo' : 'Sin pago previo'
 }

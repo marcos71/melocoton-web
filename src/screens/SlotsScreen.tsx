@@ -165,6 +165,12 @@ function SlotCard({ slot, next }: { slot: SlotItem; next: Lesson | undefined }) 
           Corregir día u horario
         </Link>
       )}
+      <Link
+        className={`${screenStyles.secondaryButton} ${styles.editButton}`}
+        to={`/slots/${slot.id}/deactivate`}
+      >
+        Desactivar turno
+      </Link>
     </li>
   )
 }

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { Link } from 'react-router'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { StudentDirectoryEntry } from '../api/students'
@@ -59,7 +58,6 @@ type PieceFormProps = {
   apiError: string | null
   /** Sends the values; the screen maps the API errors, with `setFieldError` for the ones of a field. */
   onSubmit: (values: PieceFormValues, helpers: PieceFormHelpers) => Promise<void>
-  cancelTo: string
   submitLabel: string
   pendingLabel: string
 }
@@ -72,7 +70,6 @@ export function PieceForm({
   pending = false,
   apiError,
   onSubmit,
-  cancelTo,
   submitLabel,
   pendingLabel,
 }: PieceFormProps) {
@@ -176,9 +173,6 @@ export function PieceForm({
             {busy ? pendingLabel : submitLabel}
           </button>
         )}
-        <Link className={styles.secondaryButton} to={cancelTo}>
-          Cancelar
-        </Link>
       </div>
     </form>
   )

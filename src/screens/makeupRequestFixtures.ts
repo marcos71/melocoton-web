@@ -34,5 +34,6 @@ export const emptyPendingItems = () =>
   jsonResponse(200, {
     total: 0,
     makeupRequests: { count: 0, items: [] },
+    withdrawalRequests: { count: 0, items: [] },
     unrecordedBookings: { count: 0, items: [] },
   })

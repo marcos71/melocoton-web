@@ -116,14 +116,11 @@ describe('VoidPieceScreen', () => {
     expect(screen.getByLabelText('Motivo')).toHaveValue('Duplicada')
   })
 
-  it('RF56_actionOnTopCancelBelow', async () => {
+  it('DI188_theActionIsAloneAndThereIsNoCancelLink', async () => {
     stubApi({ [DETAIL]: () => jsonResponse(200, PIECE) })
     renderVoid()
 
-    const action = await screen.findByRole('button', { name: 'Anular pieza' })
-    const cancel = screen.getByRole('link', { name: 'Cancelar' })
-
-    expect(action.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(cancel).toHaveAttribute('href', '/pieces/7')
+    expect(await screen.findByRole('button', { name: 'Anular pieza' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
   })
 })

@@ -13,6 +13,7 @@ import { useOnline } from '../lib/useOnline'
 import styles from './Pending.module.css'
 import { PendingMakeupRequestCard } from './PendingMakeupRequestCard'
 import { PendingRow } from './PendingRow'
+import { PendingWithdrawalRequestCard } from './PendingWithdrawalRequestCard'
 import screenStyles from './Screen.module.css'
 import { usePendingActions } from './usePendingActions'
 
@@ -82,6 +83,23 @@ export function PendingScreen() {
                 ))}
               </ul>
             </>
+          )}
+        </section>
+      )}
+
+      {pending.data && user?.role === 'LEAD_TEACHER' && (
+        <section aria-labelledby="withdrawals-heading" className={styles.group}>
+          <h2 id="withdrawals-heading" className={styles.groupTitle}>
+            Solicitudes de baja ({pending.data.withdrawalRequests.count})
+          </h2>
+          {pending.data.withdrawalRequests.items.length === 0 ? (
+            <p className={screenStyles.empty}>No hay solicitudes de baja.</p>
+          ) : (
+            <ul className={styles.list}>
+              {pending.data.withdrawalRequests.items.map((request) => (
+                <PendingWithdrawalRequestCard key={request.id} request={request} />
+              ))}
+            </ul>
           )}
         </section>
       )}

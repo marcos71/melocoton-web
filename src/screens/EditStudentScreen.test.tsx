@@ -92,12 +92,13 @@ describe('EditStudentScreen', () => {
     expect(await body(requestsTo(fetchFn, PATCH)[0])).toEqual({ name: 'Lucía Pérez Díaz' })
   })
 
-  it('RF04_backAndCancelReturnToTheProfileKeepingTheList', async () => {
+  it('RF04_backReturnsToTheProfileKeepingTheList', async () => {
     stubApi({ [PROFILE]: () => jsonResponse(200, luciaProfile) })
     renderEdit({ state: { from: '/students?q=lu' } })
 
     await screen.findByRole('heading', { name: 'Editar datos' })
-    await userEvent.click(screen.getByRole('link', { name: 'Cancelar' }))
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Volver a Ficha' }))
 
     expect(await screen.findByRole('heading', { name: 'Lucía Pérez' })).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()

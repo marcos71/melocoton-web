@@ -45,7 +45,7 @@ describe('NewStudentScreen', () => {
     expect(screen.getByRole('radio', { name: 'Clase suelta' })).not.toBeChecked()
     expect(screen.queryByLabelText('Fecha de ingreso mensual')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Nombre')).toHaveAccessibleDescription('Hasta 80 caracteres.')
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/students')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
   })
 
   it('DI58_theMonthlyDateStartsTodayWithTheRangeInTheInput', async () => {
@@ -225,6 +225,44 @@ describe('NewStudentScreen', () => {
     expect(screen.getByLabelText('Nombre')).toHaveValue(' Lucía Pérez ')
   })
 
+  it('DI59_takenStudentEmailOffersTheFicha', async () => {
+    stubApi({
+      [CREATE]: () =>
+        jsonResponse(409, {
+          error: {
+            code: 'email_already_used',
+            message: 'Ya hay una cuenta con ese email.',
+            details: { studentId: 14, studentName: 'Bruno Ríos' },
+          },
+        }),
+    })
+    renderNew()
+    await fillBasics()
+    await userEvent.click(screen.getByRole('radio', { name: 'Clase suelta' }))
+
+    await submit()
+
+    expect(await screen.findByLabelText('Email')).toHaveAccessibleDescription(
+      'Error: Ya hay una cuenta con ese email.',
+    )
+    expect(screen.getByRole('link', { name: 'Abrir la ficha de Bruno Ríos' })).toHaveAttribute(
+      'href',
+      '/students/14',
+    )
+  })
+
+  it('DI59_takenTeacherEmailShowsOnlyTheFieldError', async () => {
+    stubApi({ [CREATE]: () => errorResponse(409, 'email_already_used', 'Ya hay una cuenta con ese email.') })
+    renderNew()
+    await fillBasics()
+    await userEvent.click(screen.getByRole('radio', { name: 'Clase suelta' }))
+
+    await submit()
+
+    expect(await screen.findByText('Ya hay una cuenta con ese email.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Abrir la ficha/ })).not.toBeInTheDocument()
+  })
+
   it('RF04_aValidationErrorOfTheApiShowsInAnErrorBlockAboveTheButton', async () => {
     stubApi({ [CREATE]: () => errorResponse(400, 'validation_error', 'Los datos enviados no son válidos.') })
     renderNew()
@@ -290,14 +328,14 @@ describe('NewStudentScreen', () => {
     expect(await screen.findByRole('button', { name: 'Creando…' })).toBeDisabled()
   })
 
-  it('RF04_cancelGoesBackToTheList', async () => {
+  it('RF04_backGoesToTheList', async () => {
     stubApi({
       'GET /api/v1/students': () => jsonResponse(200, []),
       'GET /api/v1/slots': () => jsonResponse(200, []),
     })
     renderNew()
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Cancelar' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Volver a Alumnos' }))
 
     expect(await screen.findByRole('heading', { name: 'Alumnos' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/students$/)

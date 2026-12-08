@@ -96,12 +96,12 @@ describe('MyPaymentsScreen', () => {
     expect(await screen.findByText('No tenés clases sueltas.')).toBeInTheDocument()
   })
 
-  it('DI122_anInactiveStudentHasNoStanding', async () => {
+  it('DI174_neverMonthlyStudentHasNoStandingAndSaysWhy', async () => {
     stubApi({ [MINE]: () => jsonResponse(200, monthly({ paymentStanding: null })) })
     renderMine()
 
     expect(
-      await screen.findByText('Tu cuenta está inactiva: no se calcula Al día / Adeuda.'),
+      await screen.findByText('Nunca fuiste mensual: no tenés Al día / Adeuda.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Al día')).not.toBeInTheDocument()
     expect(screen.queryByText('Adeuda')).not.toBeInTheDocument()

@@ -156,12 +156,13 @@ describe('NewPieceScreen (teacher)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/pieces/new')
   })
 
-  it('RF24_cancelGoesBackToTheListKeepingTheStudentFilter', async () => {
+  it('RF24_thereIsNoCancelAndBackKeepsTheStudentFilter', async () => {
     stubCreate()
     renderNew('/pieces/new?student=3')
 
     await screen.findByRole('heading', { name: 'Nueva pieza' })
 
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/pieces?student=3')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a Piezas' })).toHaveAttribute('href', '/pieces?student=3')
   })
 })

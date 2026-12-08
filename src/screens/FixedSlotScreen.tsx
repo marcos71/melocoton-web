@@ -72,6 +72,8 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
   const assign = useAssignFixedSlot(student.id)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
+  /** DI-175 backup: the API says the student owes a closed span; the way out is to pay it. */
+  const [owesClosedSpan, setOwesClosedSpan] = useState(false)
 
   const from = listFromState(location.state)
   const profileState: StudentNavState = from ? { from } : {}
@@ -140,6 +142,7 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
   function onSubmit() {
     if (!selected) return
     setApiError(null)
+    setOwesClosedSpan(false)
     assign.mutate(selected.id, {
       onSuccess: (result) => {
         const state: StudentNavState = {
@@ -155,6 +158,7 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
         }
         // The choice no longer holds; the slots were already read again when the call settled.
         if (error instanceof ApiError && CLEARS_CHOICE.has(error.code)) setSelectedId(null)
+        setOwesClosedSpan(error instanceof ApiError && error.code === 'in_arrears')
         setApiError(actionErrorText(error, { byCode: ERROR_TEXTS }))
       },
     })
@@ -233,6 +237,16 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
             </p>
           )}
 
+          {owesClosedSpan && (
+            <Link
+              className={styles.secondaryButton}
+              to={`/payments/new?student=${student.id}`}
+              state={{ from: `/students/${student.id}` }}
+            >
+              Registrar pago
+            </Link>
+          )}
+
           <div className={styles.actions}>
             {selected ? (
               <button type="submit" className={styles.button} disabled={assign.isPending}>
@@ -241,13 +255,6 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
             ) : (
               <DisabledReason primary label={actionLabel} reason="Elegí un turno." />
             )}
-            <Link
-              className={styles.secondaryButton}
-              to={`/students/${student.id}`}
-              state={profileState}
-            >
-              Cancelar
-            </Link>
           </div>
         </form>
       )}

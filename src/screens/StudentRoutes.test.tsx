@@ -37,13 +37,14 @@ describe('student routes', () => {
     const fetchFn = stubApi({
       'GET /api/v1/today': () => jsonResponse(200, { date: '2026-11-05', lessons: [] }),
       'GET /api/v1/students/me/makeup-requests': () => jsonResponse(200, []),
+        'GET /api/v1/students/me/withdrawal-requests': () => jsonResponse(200, { canRequest: false, items: [] }),
     })
     renderApp({ role, path })
 
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(home)
     // Only the home screen the redirect lands on may read; the forbidden screen asked for nothing.
-    expectNoScreenCalls(fetchFn, ['GET /api/v1/today', 'GET /api/v1/students/me/makeup-requests'])
+    expectNoScreenCalls(fetchFn, ['GET /api/v1/today', 'GET /api/v1/students/me/makeup-requests', 'GET /api/v1/students/me/withdrawal-requests'])
   })
 
   it('DI56_theLeadTeacherOpensTheDropInScreen', async () => {

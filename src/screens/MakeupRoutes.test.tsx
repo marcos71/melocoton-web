@@ -41,13 +41,14 @@ describe('make-up routes', () => {
     async (path) => {
       const fetchFn = stubApi({
         'GET /api/v1/students/me/makeup-requests': () => jsonResponse(200, []),
+        'GET /api/v1/students/me/withdrawal-requests': () => jsonResponse(200, { canRequest: false, items: [] }),
       })
       renderApp({ role: 'STUDENT', path })
 
       expect(await screen.findByRole('heading', { name: 'Inicio', level: 1 })).toBeInTheDocument()
       expect(screen.getByTestId('location')).toHaveTextContent('/home')
       // Only Inicio, where the redirect lands, may read; the forbidden screen asked for nothing.
-      expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/makeup-requests'])
+      expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/makeup-requests', 'GET /api/v1/students/me/withdrawal-requests'])
     },
   )
 

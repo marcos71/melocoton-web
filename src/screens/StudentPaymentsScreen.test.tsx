@@ -61,7 +61,7 @@ describe('StudentPaymentsScreen', () => {
     )
   })
 
-  it('DI112_anInactiveStudentHasTheRecordButtonInactiveWithTheReason', async () => {
+  it('DI174_neverMonthlyInactiveStudentExplainsWhyAndHasTheRecordButtonInactive', async () => {
     stubStudent({
       'GET /api/v1/students/14': () => jsonResponse(200, brunoProfile),
       [PAYMENTS_14]: () => jsonResponse(200, { ...arrears, paymentStanding: null, owedMonths: [] }),
@@ -72,7 +72,7 @@ describe('StudentPaymentsScreen', () => {
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription('El alumno está inactivo: no se le registran pagos.')
     expect(screen.queryByRole('link', { name: 'Registrar pago' })).not.toBeInTheDocument()
-    expect(await screen.findByText('Está inactivo: no se calcula Al día / Adeuda.')).toBeInTheDocument()
+    expect(await screen.findByText('Nunca fue mensual: no tiene Al día / Adeuda.')).toBeInTheDocument()
   })
 
   it('DI130_aDropInStudentSeesTheirClassesWithPrepayment', async () => {

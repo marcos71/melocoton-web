@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { actionErrorText } from '../api/actionErrors'
@@ -133,9 +133,6 @@ function EditForm({ student }: { student: StudentProfile }) {
           ) : (
             <DisabledReason primary label="Guardar cambios" reason="No hay cambios para guardar." />
           )}
-          <Link className={styles.secondaryButton} to={`/students/${student.id}`} state={profileState}>
-            Cancelar
-          </Link>
         </div>
       </form>
     </section>

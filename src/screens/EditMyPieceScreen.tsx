@@ -81,7 +81,6 @@ function EditMyPiece({ piece }: { piece: MyPieceDetail }) {
         defaultValues={{ name: piece.name, notes: piece.notes ?? '' }}
         apiError={apiError}
         onSubmit={onSubmit}
-        cancelTo={`/pieces/${piece.id}`}
         submitLabel="Guardar cambios"
         pendingLabel="Guardando…"
       />

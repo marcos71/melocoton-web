@@ -205,3 +205,44 @@
   font-size: 0.875rem;
   color: var(--color-text-muted);
 }
+
+.reasonText {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.subTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.plainList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plainList li {
+  overflow-wrap: anywhere;
+}
+
+.skeletonRow {
+  height: 1.5rem;
+  background: var(--color-surface-muted);
+  border-radius: 0.25rem;
+}
+
+.listSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

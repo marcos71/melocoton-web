@@ -209,8 +209,6 @@ export function RecordPaymentScreen() {
     backToForm()
   }
 
-  const cancelTo = from ?? '/payments'
-
   switch (step.kind) {
     case 'form':
       return (
@@ -222,7 +220,6 @@ export function RecordPaymentScreen() {
           online={online}
           pending={preview.isPending}
           apiError={apiError}
-          cancelTo={cancelTo}
           onStudentChange={onStudentChange}
           onSubmit={onReview}
         />

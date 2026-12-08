@@ -130,3 +130,7 @@
 .buttonRow > a {
   align-self: stretch;
 }
+
+.fullWidth {
+  align-self: stretch;
+}

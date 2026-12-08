@@ -376,7 +376,7 @@ export interface paths {
         };
         /**
          * The standing of the active monthly students, by name (CU-17 2b, RN-12, DI-120)
-         * @description Drop-in and inactive students have no standing and are not listed (DI-121, DI-122). standing and studentId narrow the list when sent.
+         * @description Inactive students are not listed (DI-122); a drop-in student is listed only with debt from a closed span (DI-174). standing and studentId narrow the list when sent.
          */
         get: operations["listPaymentStandings"];
         put?: never;
@@ -599,6 +599,46 @@ export interface paths {
          * @description At least one of day, start and end. They can change only while the slot has no bookings (scheduleEditable), and may not overlap another active slot. The capacity is the same for every slot (DI-64).
          */
         patch: operations["update"];
+        trace?: never;
+    };
+    "/api/v1/slots/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate a slot for good (CU-03 E2, RF-06, D-26, DI-61, DI-65, DI-180)
+         * @description Fixed students stay monthly without a fixed slot; future fixed, make-up and drop-in bookings are cancelled with the entitlement returned; open requests that target the slot are cancelled. Past lessons are untouched. If it fails midway, repeating the request completes it.
+         */
+        post: operations["deactivateSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slots/{id}/deactivation-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What deactivating the slot would do (CU-03 E2, RF-06, RN-17 4c, DI-180)
+         * @description The fixed students, the future fixed bookings, and the make-up, drop-in and open-request lessons, with the students' phones to warn them.
+         */
+        get: operations["getSlotDeactivationImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/students": {
@@ -894,6 +934,44 @@ export interface paths {
         patch: operations["editMyPiece"];
         trace?: never;
     };
+    "/api/v1/students/me/withdrawal-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The student's withdrawal requests, newest first, and whether they can ask for one (CU-10, DI-176) */
+        get: operations["listMyWithdrawalRequests"];
+        put?: never;
+        /**
+         * Ask the lead teacher for the withdrawal (CU-10, RF-20)
+         * @description Only a monthly student with a fixed slot. One pending request at a time (RN-07).
+         */
+        post: operations["requestMyWithdrawal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/me/withdrawal-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back a pending withdrawal request (CU-10, RF-20) */
+        post: operations["cancelMyWithdrawalRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/{id}": {
         parameters: {
             query?: never;
@@ -903,7 +981,7 @@ export interface paths {
         };
         /**
          * A student's profile with the payment standing of a monthly student (CU-02, DI-46, RN-12)
-         * @description paymentStanding and owedMonths are null and empty for a drop-in or an inactive student (DI-121, DI-122).
+         * @description paymentStanding and owedMonths are null and empty only when the student has no monthly span at all; an inactive or drop-in student with closed spans keeps the debt of those spans (DI-111, DI-174).
          */
         get: operations["getStudent"];
         put?: never;
@@ -929,6 +1007,26 @@ export interface paths {
         get: operations["getStudentCalendar"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/{id}/change-enrollment-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a student's enrollment type (CU-02 M1, RF-05, D-26, DI-136)
+         * @description To DROP_IN: the fixed slot goes, future fixed and make-up bookings are cancelled with the entitlement returned and the open request closes. To MONTHLY: future drop-in bookings are cancelled; payments stay. A MONTHLY student starts today.
+         */
+        post: operations["changeEnrollmentType"];
         delete?: never;
         options?: never;
         head?: never;
@@ -969,6 +1067,26 @@ export interface paths {
          * @description Only a scheduled drop-in booking of that student, before the lesson starts. It frees the place.
          */
         post: operations["cancelDropInClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/{id}/enrollment-change-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What changing the enrollment type would do (CU-02 M1, RF-05, D-26, DI-136)
+         * @description To DROP_IN: the fixed slot, the future fixed and make-up bookings and the open request. To MONTHLY: the future drop-in bookings with their prepayment.
+         */
+        get: operations["getEnrollmentChangeImpact"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1095,9 +1213,69 @@ export interface paths {
         };
         /**
          * A student's payments and standing (CU-17 2c, RN-12, RN-11)
-         * @description paymentStanding and owedMonths are null and empty for a drop-in or an inactive student (DI-121, DI-122). A drop-in student also gets each of their classes with its prepayment status.
+         * @description paymentStanding and owedMonths are null and empty only when the student has no monthly span at all (DI-111, DI-174). A drop-in student also gets each of their classes with its prepayment status.
          */
         get: operations["getStudentPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate an inactive student as MONTHLY or DROP_IN (CU-02 M3, RF-46, DI-68, DI-110)
+         * @description There is no debt check: the student keeps what they owe, and the debt of their closed spans blocks the fixed slot and drop-in bookings until paid. A MONTHLY student starts today and has no fixed slot.
+         */
+        post: operations["reactivateStudent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a student without a request (CU-11 variant b, RF-21, RN-09)
+         * @description The student becomes inactive and loses the fixed slot; future bookings are cancelled with the entitlement returned. A pending request of the student is applied too.
+         */
+        post: operations["withdrawStudent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/{id}/withdrawal-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What withdrawing the student would do (CU-11 steps 2a to 2c)
+         * @description Future bookings by type, the open make-up request, the unfinished pieces, the owed months and whether the current month is paid.
+         */
+        get: operations["getWithdrawalImpact"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1126,10 +1304,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/withdrawal-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A withdrawal request with its student; the impact comes only while it is pending (CU-11 variant a) */
+        get: operations["getWithdrawalRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/withdrawal-requests/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a pending withdrawal request (CU-11 variant a, RF-21) */
+        post: operations["applyWithdrawalRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AffectedLessonResponse: {
+            /** Format: date */
+            lessonDate: string;
+            student: components["schemas"]["AffectedStudentResponse"];
+        };
+        AffectedStudentResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            phone: string;
+        };
+        AppliedWithdrawalResponse: {
+            cancelled: components["schemas"]["CancelledResponse"];
+            request: components["schemas"]["WithdrawalRequestResponse"];
+        };
         AssignFixedSlotRequest: {
             /** Format: int64 */
             slotId: number;
@@ -1267,6 +1494,16 @@ export interface components {
             booking: components["schemas"]["CancelledMakeupBookingResponse"];
             entitlementRestored: boolean;
         };
+        CancelledResponse: {
+            /** Format: int32 */
+            dropInBookings: number;
+            /** Format: int32 */
+            fixedBookings: number;
+            /** Format: int32 */
+            makeupBookings: number;
+            /** Format: int32 */
+            makeupRequests: number;
+        };
         ChangePieceStatusRequest: {
             /** @enum {string} */
             expectedStatus: "IN_PROGRESS" | "BISQUE_FIRED" | "GLAZED" | "FINISHED";
@@ -1339,6 +1576,10 @@ export interface components {
             name: string;
             phone: string;
         };
+        DropInBookingImpactResponse: {
+            lesson: components["schemas"]["UpcomingLessonResponse"];
+            prepaid: boolean;
+        };
         DropInBookingPaymentResponse: {
             /** Format: int64 */
             id: number;
@@ -1375,6 +1616,34 @@ export interface components {
             name: string;
             /** @description Null or blank clears the notes */
             notes?: string | null;
+        };
+        EmailAlreadyUsedDetails: {
+            /** Format: int64 */
+            studentId: number;
+            studentName: string;
+        };
+        EnrollmentChangeImpactResponse: {
+            /** @description Future drop-in bookings a change to MONTHLY cancels; the payment stays (DI-136) */
+            dropInBookings: components["schemas"]["DropInBookingImpactResponse"][];
+            fixedBookings: components["schemas"]["UpcomingLessonResponse"][];
+            fixedSlot?: components["schemas"]["FixedSlotResponse"] | null;
+            /** @enum {string} */
+            from: "MONTHLY" | "DROP_IN";
+            makeupBookings: components["schemas"]["UpcomingLessonResponse"][];
+            name: string;
+            openMakeupRequest?: components["schemas"]["OpenMakeupRequestResponse"] | null;
+            /** Format: int64 */
+            studentId: number;
+            /** @enum {string} */
+            to: "MONTHLY" | "DROP_IN";
+        };
+        EnrollmentChangeResponse: {
+            cancelled: components["schemas"]["CancelledResponse"];
+            student: components["schemas"]["StudentProfileResponse"];
+        };
+        EnrollmentTypeRequest: {
+            /** @enum {string} */
+            enrollmentType: "MONTHLY" | "DROP_IN";
         };
         ErrorBody: {
             /** @description Stable identifier in English, for the client */
@@ -1660,6 +1929,11 @@ export interface components {
             /** @description Pass as cursor to get the next page; null on the last page */
             nextCursor?: string | null;
         };
+        MyWithdrawalRequestsResponse: {
+            /** @description True when the student is active, monthly and has a fixed slot */
+            canRequest: boolean;
+            items: components["schemas"]["WithdrawalRequestResponse"][];
+        };
         NextLessonResponse: {
             /**
              * @description HH:mm
@@ -1678,6 +1952,14 @@ export interface components {
              * @example 18:00
              */
             startTime: string;
+        };
+        OpenMakeupRequestResponse: {
+            /** Format: date */
+            lessonDate: string;
+            /** Format: int64 */
+            requestId: number;
+            /** Format: int64 */
+            slotId: number;
         };
         OriginalLessonResponse: {
             /** Format: int64 */
@@ -1845,6 +2127,8 @@ export interface components {
              */
             total: number;
             unrecordedBookings: components["schemas"]["UnrecordedBookingsGroup"];
+            /** @description Withdrawal requests waiting for the lead teacher, oldest first; always empty for the assistant teacher (DI-96) */
+            withdrawalRequests: components["schemas"]["WithdrawalRequestsGroup"];
         };
         PendingMakeupRequestItem: {
             /** Format: date-time */
@@ -1886,6 +2170,21 @@ export interface components {
              * @example 18:00
              */
             startTime: string;
+        };
+        PendingWithdrawalRequestItem: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description Information only; null when the student has no monthly fee
+             * @enum {string|null}
+             */
+            paymentStanding?: "UP_TO_DATE" | "IN_ARREARS" | null;
+            reason?: string | null;
+            /** Format: int64 */
+            studentId: number;
+            studentName: string;
         };
         PieceConflictDetails: {
             pieces: components["schemas"]["ConflictingPiece"][];
@@ -2008,7 +2307,7 @@ export interface components {
             owedMonths: string[];
             payment: components["schemas"]["PaymentResponse"];
             /**
-             * @description After this payment. Null for a drop-in or an inactive student (DI-121, DI-122)
+             * @description After this payment. Null only when the student has no monthly span at all, current or closed (DI-111, DI-174)
              * @enum {string|null}
              */
             paymentStanding?: "UP_TO_DATE" | "IN_ARREARS" | null;
@@ -2069,6 +2368,34 @@ export interface components {
         SetPasswordRequest: {
             newPassword: string;
             token: string;
+        };
+        SlotDeactivationImpactResponse: {
+            /** @description Drop-in bookings are cancelled too; the payment is untouched (DI-180) */
+            dropInBookings: components["schemas"]["AffectedLessonResponse"][];
+            /**
+             * Format: int32
+             * @description Scheduled fixed bookings of lessons that have not started
+             */
+            fixedBookings: number;
+            /** @description Students whose fixed slot is this one: they stay monthly without a fixed slot */
+            fixedStudents: components["schemas"]["AffectedStudentResponse"][];
+            makeupBookings: components["schemas"]["AffectedLessonResponse"][];
+            /** @description Open make-up requests whose lesson would be in this slot */
+            openRequests: components["schemas"]["AffectedLessonResponse"][];
+            slot: components["schemas"]["SlotResponse"];
+        };
+        SlotDeactivationResponse: {
+            /** Format: int32 */
+            dropInBookings: number;
+            /** Format: int32 */
+            fixedBookings: number;
+            /** Format: int32 */
+            makeupBookings: number;
+            /** Format: int32 */
+            makeupRequests: number;
+            /** Format: int32 */
+            releasedStudents: number;
+            slot: components["schemas"]["SlotResponse"];
         };
         SlotItemResponse: {
             active: boolean;
@@ -2182,7 +2509,7 @@ export interface components {
             /** @description Months owed, oldest first; empty when up to date or without standing */
             owedMonths: string[];
             /**
-             * @description Al día or Adeuda (RN-12). Null for a drop-in or an inactive student (DI-121, DI-122)
+             * @description Al día or Adeuda (RN-12). Null only when the student has no monthly span at all, current or closed (DI-111, DI-174)
              * @enum {string|null}
              */
             paymentStanding?: "UP_TO_DATE" | "IN_ARREARS" | null;
@@ -2290,6 +2617,12 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        UnfinishedPieceResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            status: string;
+        };
         UnrecordedBookingItem: {
             /** Format: int64 */
             bookingId: number;
@@ -2366,6 +2699,75 @@ export interface components {
         };
         VoidPieceRequest: {
             reason: string;
+        };
+        WithdrawalImpactResponse: {
+            /** @description Whether the current month's fee is already paid (CU-11 2c) */
+            currentMonthPaid: boolean;
+            dropInBookings: components["schemas"]["UpcomingLessonResponse"][];
+            fixedBookings: components["schemas"]["UpcomingLessonResponse"][];
+            fixedSlot?: components["schemas"]["FixedSlotResponse"] | null;
+            makeupBookings: components["schemas"]["UpcomingLessonResponse"][];
+            name: string;
+            openMakeupRequest?: components["schemas"]["OpenMakeupRequestResponse"] | null;
+            /** @description Months owed, oldest first */
+            owedMonths: string[];
+            /**
+             * Format: int64
+             * @description The pending withdrawal request of the student, when there is one
+             */
+            pendingWithdrawalRequestId?: number | null;
+            /** Format: int64 */
+            studentId: number;
+            /** @description Pieces that are not Finished and not voided: they stay in the workshop (RN-09) */
+            unfinishedPieces: components["schemas"]["UnfinishedPieceResponse"][];
+        };
+        WithdrawalReasonRequest: {
+            /** @description Optional; blank counts as none */
+            reason?: string | null;
+        };
+        WithdrawalRequestDetailResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            impact?: components["schemas"]["WithdrawalImpactResponse"] | null;
+            reason?: string | null;
+            /** Format: date-time */
+            resolvedAt?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPLIED" | "CANCELLED";
+            student: components["schemas"]["WithdrawalStudentResponse"];
+        };
+        WithdrawalRequestResponse: {
+            /**
+             * @description CANCELLATION when the student took it back; null otherwise
+             * @enum {string|null}
+             */
+            closeReason?: "CANCELLATION" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            reason?: string | null;
+            /** Format: date-time */
+            resolvedAt?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPLIED" | "CANCELLED";
+        };
+        WithdrawalRequestsGroup: {
+            /** Format: int32 */
+            count: number;
+            items: components["schemas"]["PendingWithdrawalRequestItem"][];
+        };
+        WithdrawalResultResponse: {
+            cancelled: components["schemas"]["CancelledResponse"];
+            student: components["schemas"]["StudentProfileResponse"];
+        };
+        WithdrawalStudentResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            phone: string;
         };
     };
     responses: never;
@@ -4298,6 +4700,104 @@ export interface operations {
             };
         };
     };
+    deactivateSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The slot and what was released and cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SlotDeactivationResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the slot is already deactivated and has nothing left to release */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSlotDeactivationImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SlotDeactivationImpactResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the slot is already deactivated and has nothing left to release */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listStudents: {
         parameters: {
             query?: {
@@ -4389,7 +4889,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description email_already_used */
+            /** @description email_already_used: details is EmailAlreadyUsedDetails, with the studentId and studentName, when the account is a student's (DI-59) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5155,6 +5655,135 @@ export interface operations {
             };
         };
     };
+    listMyWithdrawalRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyWithdrawalRequestsResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    requestMyWithdrawal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending request */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WithdrawalRequestResponse"];
+                };
+            };
+            /** @description validation_error: the reason has more than 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description withdrawal_already_requested. not_monthly_with_fixed_slot: a drop-in student, or one without a fixed slot. student_inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancelMyWithdrawalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WithdrawalRequestResponse"];
+                };
+            };
+            /** @description not_found: the request does not exist or is another student's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the request is not pending any more */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getStudent: {
         parameters: {
             query?: never;
@@ -5327,6 +5956,59 @@ export interface operations {
             };
         };
     };
+    changeEnrollmentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description The student and what was cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnrollmentChangeResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the student already has that type. student_inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     bookDropInClass: {
         parameters: {
             query?: never;
@@ -5438,6 +6120,66 @@ export interface operations {
                 };
             };
             /** @description status_conflict: the booking is not scheduled. lesson_already_started */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getEnrollmentChangeImpact: {
+        parameters: {
+            query: {
+                to: "MONTHLY" | "DROP_IN";
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EnrollmentChangeImpactResponse"];
+                };
+            };
+            /** @description validation_error: to is missing or invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the student already has that type. student_inactive */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5864,6 +6606,170 @@ export interface operations {
             };
         };
     };
+    reactivateStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description The student, active again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudentProfileResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the student is already active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    withdrawStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The student and what was cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WithdrawalResultResponse"];
+                };
+            };
+            /** @description validation_error: the reason has more than 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the student is already inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWithdrawalImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WithdrawalImpactResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the student is already inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getToday: {
         parameters: {
             query?: never;
@@ -5884,6 +6790,95 @@ export interface operations {
             };
             /** @description role_not_allowed: only the lead and the assistant teacher */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWithdrawalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WithdrawalRequestDetailResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    applyWithdrawalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The applied request and what was cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppliedWithdrawalResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the request is not pending any more */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

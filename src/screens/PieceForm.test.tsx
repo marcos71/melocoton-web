@@ -19,7 +19,6 @@ function renderForm(props: Partial<ComponentProps<typeof PieceForm>> = {}) {
         defaultValues={{ name: '', notes: '' }}
         apiError={null}
         onSubmit={onSubmit}
-        cancelTo="/pieces"
         submitLabel="Crear pieza"
         pendingLabel="Creando…"
         {...props}
@@ -189,7 +188,6 @@ describe('PieceForm', () => {
             defaultValues={{ name: '', notes: '' }}
             apiError={null}
             onSubmit={vi.fn()}
-            cancelTo="/pieces"
             submitLabel="Crear pieza"
             pendingLabel="Creando…"
           />

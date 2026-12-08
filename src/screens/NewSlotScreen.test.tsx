@@ -48,10 +48,7 @@ describe('NewSlotScreen', () => {
     ])
     expect(screen.getByLabelText('Hora de inicio')).toHaveAttribute('type', 'time')
     expect(screen.getByLabelText('Hora de fin')).toHaveAttribute('type', 'time')
-    // The primary action is first in the document, so it goes on top on a phone (DI-52).
-    const actions = screen.getByRole('button', { name: 'Crear turno' }).parentElement
-    expect(actions?.lastElementChild).toBe(screen.getByRole('link', { name: 'Cancelar' }))
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/slots')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a Turnos' })).toHaveAttribute('href', '/slots')
   })
 

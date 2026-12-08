@@ -18,7 +18,7 @@ import {
   formatLongDate,
   formatSlot,
 } from '../lib/format'
-import { formatMonthList, standingLabel } from '../lib/payments'
+import { closedSpanDebt, formatMonthList, standingLabel } from '../lib/payments'
 import { listFromState, noticeFromState, type NoticeData, type StudentNavState } from '../lib/navState'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useNow } from '../lib/useNow'
@@ -55,10 +55,42 @@ export function StudentProfileScreen() {
 }
 
 function emptyLessonsText(student: StudentProfile): string {
+  if (!student.active) return 'No tiene clases próximas.'
   if (student.enrollmentType === 'DROP_IN') return 'No tiene clases sueltas anotadas.'
   return student.fixedSlot
     ? 'No tiene clases próximas.'
     : 'No tiene clases próximas. Asignale un turno fijo para generarlas.'
+}
+
+/** DI-175: an action blocked by debt from a closed monthly span, with the way to pay it. */
+function DebtBlocked({
+  label,
+  primary,
+  months,
+  doing,
+  studentId,
+}: {
+  label: string
+  primary?: boolean
+  months: string[]
+  doing: string
+  studentId: number
+}) {
+  return (
+    <DisabledReason
+      primary={primary}
+      label={label}
+      reason={`Adeuda ${formatMonthList(months)} de cuando era mensual: registrá ese pago para ${doing}.`}
+    >
+      <Link
+        className={screenStyles.secondaryButton}
+        to={`/payments/new?student=${studentId}`}
+        state={{ from: `/students/${studentId}` }}
+      >
+        Registrar pago
+      </Link>
+    </DisabledReason>
+  )
 }
 
 function Profile({ student }: { student: StudentProfile }) {
@@ -83,6 +115,7 @@ function Profile({ student }: { student: StudentProfile }) {
   const lessons = student.upcomingLessons
   const shown = wide || expanded ? lessons : lessons.slice(0, VISIBLE_LESSONS)
   const noSlotsInWorkshop = slots.isSuccess && slots.data.length === 0
+  const debt = closedSpanDebt(student)
 
   function confirmCancel() {
     if (!target) return
@@ -113,6 +146,19 @@ function Profile({ student }: { student: StudentProfile }) {
           </StatusBadge>
         </div>
       </div>
+
+      {!student.active && (
+        <div className={styles.section}>
+          <p className={styles.plain}>Está inactivo: no inicia sesión ni se le asignan clases.</p>
+          <Link
+            className={`${screenStyles.button} ${styles.fullWidth}`}
+            to={`/students/${student.id}/reactivate`}
+            state={childState}
+          >
+            Reactivar
+          </Link>
+        </div>
+      )}
 
       {notice && <Notice {...notice} onClose={() => setNotice(null)} />}
 
@@ -163,7 +209,7 @@ function Profile({ student }: { student: StudentProfile }) {
               <p className={styles.plain}>
                 {student.active
                   ? 'Cada clase suelta figura con o sin pago previo.'
-                  : 'Está inactivo: no se calcula Al día / Adeuda.'}
+                  : 'No tiene Al día / Adeuda: nunca fue mensual.'}
               </p>
             )}
             <div className={styles.buttonRow}>
@@ -196,7 +242,18 @@ function Profile({ student }: { student: StudentProfile }) {
               {student.fixedSlot ? (
                 <>
                   <p className={styles.plain}>{formatSlot(student.fixedSlot)}</p>
-                  {student.active ? (
+                  {!student.active && (
+                    <DisabledReason label="Cambiar turno fijo" reason={INACTIVE_REASON} />
+                  )}
+                  {student.active && debt.length > 0 && (
+                    <DebtBlocked
+                      label="Cambiar turno fijo"
+                      months={debt}
+                      doing="asignarle turno fijo"
+                      studentId={student.id}
+                    />
+                  )}
+                  {student.active && debt.length === 0 && (
                     <Link
                       className={screenStyles.secondaryButton}
                       to={`/students/${student.id}/fixed-slot`}
@@ -204,8 +261,6 @@ function Profile({ student }: { student: StudentProfile }) {
                     >
                       Cambiar turno fijo
                     </Link>
-                  ) : (
-                    <DisabledReason label="Cambiar turno fijo" reason={INACTIVE_REASON} />
                   )}
                 </>
               ) : (
@@ -216,7 +271,16 @@ function Profile({ student }: { student: StudentProfile }) {
                   {!student.active && (
                     <DisabledReason primary label="Asignar turno fijo" reason={INACTIVE_REASON} />
                   )}
-                  {student.active && noSlotsInWorkshop && (
+                  {student.active && debt.length > 0 && (
+                    <DebtBlocked
+                      primary
+                      label="Asignar turno fijo"
+                      months={debt}
+                      doing="asignarle turno fijo"
+                      studentId={student.id}
+                    />
+                  )}
+                  {student.active && debt.length === 0 && noSlotsInWorkshop && (
                     <DisabledReason
                       primary
                       label="Asignar turno fijo"
@@ -227,7 +291,7 @@ function Profile({ student }: { student: StudentProfile }) {
                       </Link>
                     </DisabledReason>
                   )}
-                  {student.active && !noSlotsInWorkshop && (
+                  {student.active && debt.length === 0 && !noSlotsInWorkshop && (
                     <Link
                       className={screenStyles.button}
                       to={`/students/${student.id}/fixed-slot`}
@@ -276,7 +340,17 @@ function Profile({ student }: { student: StudentProfile }) {
             </div>
           )}
 
+          {dropIn && student.active && debt.length > 0 && (
+            <DebtBlocked
+              primary
+              label="Anotar clase suelta"
+              months={debt}
+              doing="anotarle clases sueltas"
+              studentId={student.id}
+            />
+          )}
           {dropIn &&
+            debt.length === 0 &&
             (student.active ? (
               <Link
                 className={screenStyles.button}
@@ -338,6 +412,28 @@ function Profile({ student }: { student: StudentProfile }) {
           )}
         </section>
       </div>
+
+      {student.active && (
+        <section className={styles.section} aria-labelledby="student-account">
+          <h2 id="student-account" className={styles.sectionTitle}>
+            Cuenta
+          </h2>
+          <Link
+            className={`${screenStyles.secondaryButton} ${styles.fullWidth}`}
+            to={`/students/${student.id}/enrollment`}
+            state={childState}
+          >
+            {monthly ? 'Pasar a clase suelta' : 'Pasar a mensual'}
+          </Link>
+          <Link
+            className={`${screenStyles.secondaryButton} ${styles.fullWidth}`}
+            to={`/students/${student.id}/withdraw`}
+            state={childState}
+          >
+            Dar de baja
+          </Link>
+        </section>
+      )}
 
       {target && (
         <ConfirmDialog

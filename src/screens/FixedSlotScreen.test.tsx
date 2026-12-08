@@ -61,7 +61,7 @@ describe('FixedSlotScreen: assign', () => {
     const action = screen.getByRole('button', { name: 'Asignar turno fijo' })
     expect(action).toHaveAttribute('aria-disabled', 'true')
     expect(action).toHaveAccessibleDescription('Elegí un turno.')
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/students/12')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a Ficha' })).toHaveAttribute('href', '/students/12')
     expect(requestsTo(fetchFn, PUT_12)).toHaveLength(0)
   })
@@ -166,6 +166,32 @@ describe('FixedSlotScreen: assign', () => {
     expect(notice).toHaveTextContent('Las clases fijas se guardaron igual.')
     expect(within(notice).getByRole('link', { name: 'Ver en Turnos' })).toHaveAttribute('href', '/slots')
     expect(within(notice).getByRole('button', { name: 'Cerrar aviso' })).toBeInTheDocument()
+  })
+
+  it('DI175_assignFixedSlotInArrearsShowsMessageAndPayLink', async () => {
+    stubApi({
+      ...routes,
+      [PUT_12]: () =>
+        jsonResponse(409, {
+          error: {
+            code: 'in_arrears',
+            message: 'El alumno adeuda septiembre 2026 de cuando era mensual: registrá ese pago.',
+            details: { owedMonths: ['2026-09'] },
+          },
+        }),
+    })
+    renderSlot(12)
+    await chooseThursday()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Asignar turno fijo' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Error: El alumno adeuda septiembre 2026 de cuando era mensual: registrá ese pago.',
+    )
+    expect(screen.getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=12',
+    )
   })
 
   it('RF08_slot_inactiveClearsTheChoiceRefreshesTheSlotsAndShowsItsText', async () => {
@@ -338,7 +364,7 @@ describe('FixedSlotScreen: change', () => {
   it('RF08_theListOfTheProfileIsKeptWhenGoingBack', async () => {
     stubApi(routes)
     renderSlot(11, { state: { from: '/students?q=lu' } })
-    await userEvent.click(await screen.findByRole('link', { name: 'Cancelar' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Volver a Ficha' }))
 
     await screen.findByRole('heading', { name: 'Lucía Pérez' })
     expect(screen.getByRole('link', { name: 'Volver a Alumnos' })).toHaveAttribute(

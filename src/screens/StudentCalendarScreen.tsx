@@ -1,13 +1,15 @@
 import { usePendingItemsQuery } from '../api/pendingItems'
 import { useStudentQuery, type StudentProfile } from '../api/students'
 import { CalendarView } from '../components/CalendarView'
+import { Notice } from '../components/Notice'
 import { useBackTarget } from '../layout/backTarget'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useRouteId } from '../lib/useRouteId'
 import styles from './Screen.module.css'
 import { StudentGate } from './StudentGate'
 
-const INACTIVE_REASON = 'El alumno está inactivo: no se le piden recuperaciones.'
+const INACTIVE_REASON =
+  'Está inactivo: no se le piden recuperaciones. Sus ausencias se conservan y su plazo sigue corriendo.'
 
 function StudentCalendarBody({ student }: { student: StudentProfile }) {
   const headingRef = useHeadingFocus()
@@ -22,6 +24,7 @@ function StudentCalendarBody({ student }: { student: StudentProfile }) {
       <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
         Calendario de {student.name}
       </h1>
+      {!student.active && <Notice kind="info" text="Está inactivo: ves su historial de clases." />}
       <CalendarView
         who={student.id}
         voice="teacher"

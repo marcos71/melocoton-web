@@ -144,7 +144,7 @@ describe('DropInBookingScreen: list', () => {
     const unavailable = await screen.findByRole('button', { name: 'Anotar clase suelta' })
     expect(unavailable).toHaveAttribute('aria-disabled', 'true')
     expect(unavailable).toHaveAccessibleDescription('Elegí una clase.')
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/students/13')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Si la clase está llena/)).not.toBeInTheDocument()
 
     await chooseLesson(/Jue 3 de dic/)
@@ -202,7 +202,7 @@ describe('DropInBookingScreen: gate and states', () => {
     expect(screen.getByText('Info:')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Crealos en Turnos' })).toHaveAttribute('href', '/slots')
     expect(screen.queryByLabelText('Turno')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
   })
 
   it('DI56_withoutLessonsButWithActiveSlotsTheNoticeHasNoLink', async () => {
@@ -363,14 +363,15 @@ describe('DropInBookingScreen: book', () => {
     const notice = await screen.findByRole('status')
     await userEvent.click(within(notice).getByRole('link', { name: 'Registrar pago' }))
 
-    expect(await screen.findByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/students/13')
+    expect(await screen.findByRole('link', { name: /^Volver a Ficha de / })).toHaveAttribute('href', '/students/13')
   })
 
-  it('RF09_cancelGoesBackToTheProfile', async () => {
+  it('RF09_backGoesToTheProfileAndThereIsNoCancel', async () => {
     stubApi(baseRoutes)
     renderDropIn({ state: { from: '/students?status=ACTIVE' } })
 
-    expect(await screen.findByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/students/13')
+    expect(await screen.findByRole('link', { name: /^Volver a Ficha de / })).toHaveAttribute('href', '/students/13')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
   })
 
   it('RF09_theButtonSaysAnotandoWhileSending', async () => {
@@ -400,6 +401,32 @@ describe('DropInBookingScreen: book', () => {
     await waitFor(() => expect(requestsTo(fetchFn, LESSONS).length).toBeGreaterThanOrEqual(2))
     await waitFor(() => expect(requestsTo(fetchFn, STUDENT).length).toBeGreaterThanOrEqual(2))
     await waitFor(() => expect(requestsTo(fetchFn, SLOTS).length).toBeGreaterThanOrEqual(2))
+  })
+
+  it('DI175_bookDropInInArrearsShowsMessageAndPayLink', async () => {
+    stubApi({
+      ...baseRoutes,
+      [POST]: () =>
+        jsonResponse(409, {
+          error: {
+            code: 'in_arrears',
+            message: 'El alumno adeuda octubre 2026 de cuando era mensual: registrá ese pago.',
+            details: { owedMonths: ['2026-10'] },
+          },
+        }),
+    })
+    renderDropIn()
+    await chooseLesson(/Jue 3 de dic/)
+
+    await userEvent.click(bookButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Error: El alumno adeuda octubre 2026 de cuando era mensual: registrá ese pago.',
+    )
+    expect(screen.getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=13',
+    )
   })
 
   it('RF11_capacity_fullLeavesTheRowAsCompletaOnceTheListIsRead', async () => {

@@ -50,7 +50,6 @@ export function NewMyPieceScreen() {
         defaultValues={{ name: '', notes: '' }}
         apiError={apiError}
         onSubmit={onSubmit}
-        cancelTo="/pieces"
         submitLabel="Crear pieza"
         pendingLabel="Creando…"
       />

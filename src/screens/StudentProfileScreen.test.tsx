@@ -108,6 +108,14 @@ describe('StudentProfileScreen: monthly student', () => {
     expect(await screen.findByText('No tiene clases próximas.')).toBeInTheDocument()
   })
 
+  it('RF46_anInactiveStudentWithoutAFixedSlotIsNotToldToAssignOne', async () => {
+    stubApi(profileRoute(14, brunoProfile))
+    renderProfile(14)
+
+    expect(await screen.findByText('No tiene clases próximas.')).toBeInTheDocument()
+    expect(screen.queryByText(/Asignale un turno fijo para generarlas/)).not.toBeInTheDocument()
+  })
+
   it('RF05_anInactiveStudentShowsTheReasonInsteadOfTheActionsButCanBeEdited', async () => {
     stubApi(profileRoute(14, brunoProfile))
     renderProfile(14)
@@ -551,15 +559,121 @@ describe('StudentProfileScreen: Pagos section (DI-131)', () => {
     expect(payments.getByRole('link', { name: 'Registrar pago' })).toBeInTheDocument()
   })
 
+  it('DI175_fixedSlotDisabledWithMonthsAndPayLink', async () => {
+    stubApi({
+      ...profileRoute(12, { ...luisProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-09'] }),
+      [SLOTS]: () => jsonResponse(200, [tuesdaySlot]),
+    })
+    renderProfile(12)
+
+    const fixed = within(await screen.findByRole('region', { name: 'Turno fijo' }))
+    const button = fixed.getByRole('button', { name: 'Asignar turno fijo' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription(
+      'Adeuda septiembre 2026 de cuando era mensual: registrá ese pago para asignarle turno fijo.',
+    )
+    expect(fixed.getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=12',
+    )
+    expect(fixed.queryByRole('link', { name: 'Asignar turno fijo' })).not.toBeInTheDocument()
+  })
+
+  it('DI175_dropInBookingDisabledWithMonthsAndPayLink', async () => {
+    stubApi(
+      profileRoute(13, { ...lucasProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-10'] }),
+    )
+    renderProfile(13)
+
+    const lessons = within(await screen.findByRole('region', { name: 'Próximas clases' }))
+    const button = lessons.getByRole('button', { name: 'Anotar clase suelta' })
+    expect(button).toHaveAccessibleDescription(
+      'Adeuda octubre 2026 de cuando era mensual: registrá ese pago para anotarle clases sueltas.',
+    )
+    expect(lessons.getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=13',
+    )
+    expect(lessons.queryByRole('link', { name: 'Anotar clase suelta' })).not.toBeInTheDocument()
+  })
+
+  it('DI175_currentSpanDebtDoesNotBlockTheAssignment', async () => {
+    stubApi({
+      ...profileRoute(12, { ...luisProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-11'] }),
+      [SLOTS]: () => jsonResponse(200, [tuesdaySlot]),
+    })
+    renderProfile(12)
+
+    expect(await screen.findByRole('link', { name: 'Asignar turno fijo' })).toBeInTheDocument()
+  })
+
+  it('DI174_inactiveStudentShowsItsStanding', async () => {
+    stubApi(
+      profileRoute(14, { ...brunoProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-09'] }),
+    )
+    renderProfile(14)
+
+    const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
+    expect(payments.getByText('Adeuda', { selector: 'span' })).toBeInTheDocument()
+    expect(payments.getByText('septiembre 2026')).toBeInTheDocument()
+    expect(payments.queryByText(/nunca fue mensual/)).not.toBeInTheDocument()
+  })
+
+  it('DI174_inactiveNeverMonthlyExplainsWhy', async () => {
+    stubApi(profileRoute(14, brunoProfile))
+    renderProfile(14)
+
+    const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
+    expect(payments.getByText('No tiene Al día / Adeuda: nunca fue mensual.')).toBeInTheDocument()
+  })
+
   it('DI112_anInactiveStudentHasRecordPaymentInactiveWithTheReason', async () => {
     stubApi(profileRoute(14, brunoProfile))
     renderProfile(14)
 
     const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
-    expect(payments.getByText('Está inactivo: no se calcula Al día / Adeuda.')).toBeInTheDocument()
+    expect(payments.getByText('No tiene Al día / Adeuda: nunca fue mensual.')).toBeInTheDocument()
     const button = payments.getByRole('button', { name: 'Registrar pago' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription('El alumno está inactivo: no se le registran pagos.')
     expect(payments.getByRole('link', { name: 'Ver sus pagos' })).toBeInTheDocument()
+  })
+})
+
+describe('StudentProfileScreen: account actions (iteration 7a)', () => {
+  it('CU11_activeProfileOffersEnrollmentChangeAndWithdraw', async () => {
+    stubApi({ ...profileRoute(11, luciaProfile), ...profileRoute(13, lucasProfile) })
+    const { unmount } = renderProfile(11)
+
+    const account = within(await screen.findByRole('region', { name: 'Cuenta' }))
+    expect(account.getByRole('link', { name: 'Pasar a clase suelta' })).toHaveAttribute(
+      'href',
+      '/students/11/enrollment',
+    )
+    expect(account.getByRole('link', { name: 'Dar de baja' })).toHaveAttribute('href', '/students/11/withdraw')
+    expect(screen.queryByRole('link', { name: 'Reactivar' })).not.toBeInTheDocument()
+    unmount()
+
+    renderProfile(13)
+    const dropInAccount = within(await screen.findByRole('region', { name: 'Cuenta' }))
+    expect(dropInAccount.getByRole('link', { name: 'Pasar a mensual' })).toHaveAttribute(
+      'href',
+      '/students/13/enrollment',
+    )
+  })
+
+  it('RF46_inactiveProfileOffersReactivateFirst', async () => {
+    stubApi(profileRoute(14, brunoProfile))
+    renderProfile(14)
+
+    const reactivate = await screen.findByRole('link', { name: 'Reactivar' })
+    expect(reactivate).toHaveAttribute('href', '/students/14/reactivate')
+    expect(screen.getByText('Está inactivo: no inicia sesión ni se le asignan clases.')).toBeInTheDocument()
+    // It comes right after the title, before the data.
+    const heading = screen.getByRole('heading', { name: 'Bruno Ríos', level: 1 })
+    const data = screen.getByRole('region', { name: 'Datos' })
+    expect(heading.compareDocumentPosition(reactivate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(reactivate.compareDocumentPosition(data) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Cuenta' })).not.toBeInTheDocument()
   })
 })

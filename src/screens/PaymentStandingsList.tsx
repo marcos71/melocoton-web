@@ -21,9 +21,9 @@ const STANDING_OPTIONS: { value: UrlStanding; label: string }[] = [
 ]
 
 const EMPTY_TEXTS: Record<UrlStanding, string> = {
-  IN_ARREARS: 'Nadie adeuda: todos los alumnos mensuales activos están al día.',
+  IN_ARREARS: 'Nadie adeuda: todos los alumnos activos están al día.',
   UP_TO_DATE: 'Ningún alumno mensual activo está al día.',
-  ALL: 'No hay alumnos mensuales activos.',
+  ALL: 'No hay alumnos con cuota.',
 }
 
 const SKELETON_CARDS = [0, 1, 2]
@@ -61,7 +61,7 @@ function StandingCard({ entry }: { entry: PaymentStanding }) {
   )
 }
 
-/** Who owes and who is up to date, active monthly students only (CU-17 2b, RN-12, DI-120 to DI-122). */
+/** Who owes and who is up to date, active students with a fee; drop-in ones only when they owe months from a past monthly span (CU-17 2b, RN-12, DI-174). */
 export function PaymentStandingsList() {
   const [params, setParams] = useSearchParams()
   const standing = parseStanding(params.get('standing'))
@@ -88,7 +88,7 @@ export function PaymentStandingsList() {
         onChange={changeStanding}
       />
       <p className={styles.muted}>
-        Solo alumnos mensuales activos. Los de clase suelta no tienen Al día / Adeuda.
+        Alumnos activos con cuota. Los de clase suelta figuran solo si deben meses de cuando eran mensuales.
       </p>
 
       {query.isPending && (

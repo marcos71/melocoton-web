@@ -38,7 +38,7 @@ describe('EditSlotScreen', () => {
     expect(screen.getByLabelText('Hora de fin')).toHaveValue('20:00')
     // The day is already chosen: there is no empty option.
     expect(screen.queryByRole('option', { name: 'Elegí el día' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/slots')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a Turnos' })).toHaveAttribute('href', '/slots')
   })
 

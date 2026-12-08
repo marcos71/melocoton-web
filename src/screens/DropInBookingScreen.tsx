@@ -83,6 +83,8 @@ function DropInBookingForm({ student }: { student: StudentProfile }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [shown, setShown] = useState(PAGE_SIZE)
   const [apiError, setApiError] = useState<string | null>(null)
+  /** DI-175 backup: the API says the student owes a closed span; the way out is to pay it. */
+  const [owesClosedSpan, setOwesClosedSpan] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   /** Index of the first row added by "Mostrar más fechas", whose radio takes the focus. */
   const focusIndex = useRef<number | null>(null)
@@ -161,6 +163,7 @@ function DropInBookingForm({ student }: { student: StudentProfile }) {
   function onSubmit() {
     if (!selected) return
     setApiError(null)
+    setOwesClosedSpan(false)
     book.mutate(
       { slotId: selected.slotId, lessonDate: selected.lessonDate },
       {
@@ -194,6 +197,7 @@ function DropInBookingForm({ student }: { student: StudentProfile }) {
           }
           // The mutation reads the student, the lessons and the slots again (onSettled).
           if (error instanceof ApiError && CLEARS_CHOICE.has(error.code)) setSelectedKey(null)
+          setOwesClosedSpan(error instanceof ApiError && error.code === 'in_arrears')
           setApiError(actionErrorText(error, { byCode: ERROR_TEXTS }))
         },
       },
@@ -210,9 +214,13 @@ function DropInBookingForm({ student }: { student: StudentProfile }) {
       <strong>Error:</strong> {apiError}
     </p>
   )
-  const cancel = (
-    <Link className={styles.secondaryButton} to={profilePath} state={profileState}>
-      Cancelar
+  const payLink = owesClosedSpan && (
+    <Link
+      className={styles.secondaryButton}
+      to={`/payments/new?student=${student.id}`}
+      state={{ from: profilePath }}
+    >
+      Registrar pago
     </Link>
   )
 
@@ -272,7 +280,6 @@ function DropInBookingForm({ student }: { student: StudentProfile }) {
               : {})}
           />
           {errorBlock}
-          {cancel}
         </>
       )}
 
@@ -306,6 +313,7 @@ function DropInBookingForm({ student }: { student: StudentProfile }) {
           </div>
 
           {errorBlock}
+          {payLink}
 
           <div className={styles.actions}>
             {selected ? (
@@ -315,7 +323,6 @@ function DropInBookingForm({ student }: { student: StudentProfile }) {
             ) : (
               <DisabledReason primary label="Anotar clase suelta" reason="Elegí una clase." />
             )}
-            {cancel}
           </div>
         </form>
       )}

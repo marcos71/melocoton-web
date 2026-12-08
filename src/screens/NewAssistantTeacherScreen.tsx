@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { useCreateAssistantTeacher } from '../api/assistantTeachers'
 import { ApiError, errorMessage } from '../api/errors'
@@ -94,9 +94,6 @@ export function NewAssistantTeacherScreen() {
           <button type="submit" className={styles.button} disabled={isSubmitting}>
             {isSubmitting ? 'Creando…' : 'Crear y enviar invitación'}
           </button>
-          <Link className={styles.secondaryButton} to="/admin/assistant-teachers">
-            Cancelar
-          </Link>
         </div>
       </form>
     </section>
