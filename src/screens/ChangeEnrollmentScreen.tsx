@@ -22,7 +22,7 @@ import { listFromState, type StudentNavState } from '../lib/navState'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useOnline } from '../lib/useOnline'
 import { useRouteId } from '../lib/useRouteId'
-import { joinSpanish } from '../lib/withdrawals'
+import { joinSpanish, scheduledReason } from '../lib/withdrawals'
 import { workshopToday } from '../lib/workshopTime'
 import screenStyles from './Screen.module.css'
 import { StudentGate } from './StudentGate'
@@ -55,7 +55,12 @@ function numericDate(date: string): string {
 /** Whether the change cancels something, so the teacher confirms first. */
 function needsConfirm(impact: EnrollmentChangeImpact): boolean {
   if (impact.to === 'MONTHLY') return impact.dropInBookings.length > 0
-  return Boolean(impact.fixedSlot) || impact.makeupBookings.length > 0 || Boolean(impact.openMakeupRequest)
+  return (
+    Boolean(impact.fixedSlot) ||
+    impact.makeupBookings.length > 0 ||
+    Boolean(impact.openMakeupRequest) ||
+    impact.pendingWithdrawalRequest
+  )
 }
 
 function confirmText(impact: EnrollmentChangeImpact): string {
@@ -66,6 +71,7 @@ function confirmText(impact: EnrollmentChangeImpact): string {
     if (impact.fixedSlot) parts.push('se libera su turno fijo')
     if (impact.fixedSlot || impact.makeupBookings.length > 0) parts.push('se cancelan sus próximas clases')
     if (impact.openMakeupRequest) parts.push('se cancela su solicitud de recuperación')
+    if (impact.pendingWithdrawalRequest) parts.push('se cierra su solicitud de baja')
   }
   const text = joinSpanish(parts)
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
@@ -103,10 +109,16 @@ function Change({ student }: { student: StudentProfile }) {
       <h1 ref={headingRef} tabIndex={-1} className={screenStyles.title}>
         {TARGETS[target].title}
       </h1>
-      {student.active ? (
-        <ChangeForm student={student} target={target} profileState={profileState} />
-      ) : (
+      {!student.active ? (
         <Blocked text={INACTIVE_TEXT} profilePath={profilePath} profileState={profileState} />
+      ) : student.withdrawalEffectiveDate ? (
+        <Blocked
+          text={scheduledReason(student.withdrawalEffectiveDate, 'no se le cambia la modalidad')}
+          profilePath={profilePath}
+          profileState={profileState}
+        />
+      ) : (
+        <ChangeForm student={student} target={target} profileState={profileState} />
       )}
     </section>
   )
@@ -167,6 +179,7 @@ function ImpactRows({ impact }: { impact: EnrollmentChangeImpact }) {
     ...(impact.openMakeupRequest
       ? [`Su solicitud de recuperación del ${formatLessonDate(impact.openMakeupRequest.lessonDate)} se cancela.`]
       : []),
+    ...(impact.pendingWithdrawalRequest ? ['Su solicitud de baja se cierra: deja de ser mensual.'] : []),
   ]
   return (
     <>
@@ -202,19 +215,20 @@ function ChangeForm({
   function apply() {
     setError(null)
     change.mutate(target, {
-      onSuccess: () => {
+      onSuccess: (result) => {
+        const closed = result.closedWithdrawalRequests > 0 ? ' Cerramos su solicitud de baja.' : ''
         const state: StudentNavState = {
           ...profileState,
           notice: {
             kind: 'success',
-            text: `${student.name} ahora es ${inNotice}.`,
+            text: `${student.name} ahora es ${inNotice}.${closed}`,
           },
         }
         void navigate(profilePath, { replace: true, state })
       },
       onError: (failure) => {
         setConfirming(false)
-        setError(actionErrorText(failure))
+        setError(actionErrorText(failure, { byCode: { withdrawal_scheduled: 'Ya tiene la baja programada.' } }))
       },
     })
   }

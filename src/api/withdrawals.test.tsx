@@ -6,12 +6,14 @@ import { pendingItemsQueryKey } from './pendingItems'
 import { slotDetailKey, slotsListKey, useDeactivateSlot, useSlotDeactivationImpactQuery } from './slots'
 import {
   studentDetailKey,
+  studentsListKey,
   useChangeEnrollmentType,
   useEnrollmentChangeImpactQuery,
   useReactivateStudent,
 } from './students'
 import {
   reasonBody,
+  useCancelScheduledWithdrawal,
   useApplyWithdrawalRequest,
   useCancelMyWithdrawalRequest,
   useRequestWithdrawal,
@@ -21,6 +23,7 @@ import {
   myWithdrawalRequestsKey,
 } from './withdrawals'
 import { lessonsQueryKey } from './lessons'
+import { calendarKey } from './makeups'
 
 function setup() {
   const queryClient: QueryClient = createTestQueryClient()
@@ -173,5 +176,45 @@ describe('withdrawals api: cache', () => {
     await act(() => result.current.mutateAsync(undefined))
 
     expect(queryClient.getQueryState(myWithdrawalRequestsKey)?.isInvalidated).toBe(true)
+  })
+})
+
+describe('withdrawals api: scheduled withdrawal (DI-187)', () => {
+  it('RF21_cancelScheduledPostsWritesTheProfileAndRefreshesTheLists', async () => {
+    const fetchFn = stubApi({
+      'POST /api/v1/students/11/scheduled-withdrawal/cancel': () =>
+        jsonResponse(200, { ...profile, active: true, withdrawalEffectiveDate: null }),
+    })
+    const { queryClient, wrapper } = setup()
+    queryClient.setQueryData(studentsListKey, [])
+    queryClient.setQueryData(pendingItemsQueryKey, { total: 0 })
+    queryClient.setQueryData(calendarKey(11, '2026-11'), { bookings: [] })
+    const { result } = renderHook(() => useCancelScheduledWithdrawal(11), { wrapper })
+
+    await act(() => result.current.mutateAsync())
+
+    expect(requestsTo(fetchFn, 'POST /api/v1/students/11/scheduled-withdrawal/cancel')).toHaveLength(1)
+    expect(queryClient.getQueryData(studentDetailKey(11))).toEqual({
+      ...profile,
+      active: true,
+      withdrawalEffectiveDate: null,
+    })
+    expect(queryClient.getQueryState(studentsListKey)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(pendingItemsQueryKey)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(calendarKey(11, '2026-11'))?.isInvalidated).toBe(true)
+  })
+
+  it('RF21_aFailedCancelRefreshesTheProfile', async () => {
+    stubApi({
+      'POST /api/v1/students/11/scheduled-withdrawal/cancel': () =>
+        errorResponse(409, 'status_conflict', 'Ya no está programada.'),
+    })
+    const { queryClient, wrapper } = setup()
+    queryClient.setQueryData(studentDetailKey(11), profile)
+    const { result } = renderHook(() => useCancelScheduledWithdrawal(11), { wrapper })
+
+    await act(() => result.current.mutateAsync().catch(() => undefined))
+
+    expect(queryClient.getQueryState(studentDetailKey(11))?.isInvalidated).toBe(true)
   })
 })

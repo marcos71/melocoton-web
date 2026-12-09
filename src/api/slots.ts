@@ -5,7 +5,7 @@ import { ApiError, callApi, neverArrived } from './errors'
 import { lessonsQueryKey } from './lessons'
 import type { components } from './schema'
 import { pendingItemsQueryKey } from './pendingItems'
-import { studentsQueryKey } from './queryKeys'
+import { studentsQueryKey, withdrawalsKey } from './queryKeys'
 
 export type SlotItem = components['schemas']['SlotItemResponse']
 /** What creating a slot answers: the slot without the read-only figures (fixed students, editability). */
@@ -158,6 +158,8 @@ export function useDeactivateSlot(id: number) {
       queryClient.invalidateQueries({ queryKey: lessonsQueryKey }),
       queryClient.invalidateQueries({ queryKey: studentsQueryKey }),
       queryClient.invalidateQueries({ queryKey: pendingItemsQueryKey }),
+      // Students may become inactive and their withdrawal requests closed (DI-190, DI-191).
+      queryClient.invalidateQueries({ queryKey: withdrawalsKey }),
     ])
   return useMutation({
     mutationFn: () => deactivateSlot(id),

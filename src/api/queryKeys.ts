@@ -21,3 +21,6 @@ export const studentPaymentsKey = (studentId: number) =>
   [...paymentsQueryKey, 'student', studentId] as const
 
 export const withdrawalsKey = ['withdrawals'] as const
+
+/** Common prefix of every make-up query, the student's calendar included. */
+export const makeupsKey = ['makeups'] as const

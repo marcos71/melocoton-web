@@ -30,6 +30,7 @@ function toDropInImpact(overrides: Record<string, unknown> = {}) {
     makeupBookings: [lesson(103, '2026-11-26', 'MAKEUP')],
     openMakeupRequest: { requestId: 9, lessonDate: '2026-12-03', slotId: 3 },
     dropInBookings: [],
+    pendingWithdrawalRequest: false,
     ...overrides,
   }
 }
@@ -44,6 +45,7 @@ function toMonthlyImpact(dropIns: { prepaid: boolean; date: string }[]) {
     fixedBookings: [],
     makeupBookings: [],
     openMakeupRequest: null,
+    pendingWithdrawalRequest: false,
     dropInBookings: dropIns.map(({ prepaid, date }, index) => ({
       lesson: lesson(300 + index, date, 'DROP_IN', { startTime: '10:00', endTime: '12:00' }),
       prepaid,
@@ -64,6 +66,7 @@ describe('ChangeEnrollmentScreen', () => {
         return jsonResponse(200, {
           student: { ...luciaProfile, enrollmentType: 'DROP_IN', fixedSlot: null },
           cancelled: { ...noCancelled, fixedBookings: 2, makeupBookings: 1, makeupRequests: 1 },
+          closedWithdrawalRequests: 0,
         })
       },
     })
@@ -182,6 +185,86 @@ describe('ChangeEnrollmentScreen', () => {
     expect(dialog).not.toHaveTextContent(/\d/)
   })
 
+  it('DI190_toDropInWithAPendingWithdrawalRequestSaysItIsClosed', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [MONTHLY_PROFILE]: () => jsonResponse(200, luciaProfile),
+      [IMPACT_11]: () =>
+        jsonResponse(
+          200,
+          toDropInImpact({
+            fixedSlot: null,
+            fixedBookings: [],
+            makeupBookings: [],
+            openMakeupRequest: null,
+            pendingWithdrawalRequest: true,
+          }),
+        ),
+      [CHANGE_11]: () =>
+        jsonResponse(200, {
+          student: { ...luciaProfile, enrollmentType: 'DROP_IN', fixedSlot: null },
+          cancelled: noCancelled,
+          closedWithdrawalRequests: 1,
+        }),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/students/11/enrollment' })
+
+    const card = within(await screen.findByRole('region', { name: 'Qué cambia' }))
+    expect(card.getByText('Su solicitud de baja se cierra: deja de ser mensual.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pasar a clase suelta' }))
+    const dialog = screen.getByRole('alertdialog', { name: '¿Pasar a Lucía Pérez a clase suelta?' })
+    expect(dialog).toHaveTextContent('Se cierra su solicitud de baja.')
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, pasar a clase suelta' }))
+
+    expect(
+      await screen.findByText('Lucía Pérez ahora es de clase suelta. Cerramos su solicitud de baja.'),
+    ).toBeInTheDocument()
+  })
+
+  it('DI190_theNoticeHasNoMentionWhenNoRequestWasClosed', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [MONTHLY_PROFILE]: () => jsonResponse(200, luciaProfile),
+      [IMPACT_11]: () => jsonResponse(200, toDropInImpact()),
+      [CHANGE_11]: () =>
+        jsonResponse(200, {
+          student: { ...luciaProfile, enrollmentType: 'DROP_IN', fixedSlot: null },
+          cancelled: noCancelled,
+          closedWithdrawalRequests: 0,
+        }),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/students/11/enrollment' })
+
+    await screen.findByRole('region', { name: 'Qué cambia' })
+    await user.click(screen.getByRole('button', { name: 'Pasar a clase suelta' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, pasar a clase suelta' }))
+
+    expect(await screen.findByText('Lucía Pérez ahora es de clase suelta.')).toBeInTheDocument()
+    expect(screen.queryByText(/Cerramos su solicitud/)).not.toBeInTheDocument()
+  })
+
+  it('DI190_toMonthlyIgnoresThePendingRequestFlag', async () => {
+    const user = userEvent.setup()
+    const fetchFn = stubApi({
+      [DROP_IN_PROFILE]: () => jsonResponse(200, lucasProfile),
+      [IMPACT_13]: () => jsonResponse(200, { ...toMonthlyImpact([]), pendingWithdrawalRequest: true }),
+      [CHANGE_13]: () =>
+        jsonResponse(200, {
+          student: { ...lucasProfile, enrollmentType: 'MONTHLY' },
+          cancelled: noCancelled,
+          closedWithdrawalRequests: 0,
+        }),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/students/13/enrollment' })
+
+    await screen.findByText(/Ingreso como mensual/)
+    expect(screen.queryByText(/solicitud de baja/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pasar a mensual' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await screen.findByText('Lucas Díaz ahora es mensual.')
+    expect(requestsTo(fetchFn, CHANGE_13)).toHaveLength(1)
+  })
+
   it('RF05_inactiveConflictShowsTheMessage', async () => {
     stubApi({
       [MONTHLY_PROFILE]: () => jsonResponse(200, luciaProfile),
@@ -200,6 +283,36 @@ describe('ChangeEnrollmentScreen', () => {
 
     expect(await screen.findByText('El alumno está inactivo: no se le cambia la modalidad.')).toBeInTheDocument()
     expect(requestsTo(fetchFn, 'GET /api/v1/students/14/enrollment-change-impact')).toHaveLength(0)
+  })
+
+  it('DI187_aScheduledWithdrawalGetsTheReasonAndNoForm', async () => {
+    const fetchFn = stubApi({
+      [MONTHLY_PROFILE]: () => jsonResponse(200, { ...luciaProfile, withdrawalEffectiveDate: '2026-12-01' }),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/students/11/enrollment' })
+
+    expect(
+      await screen.findByText('Tiene la baja programada para el 1 de dic de 2026: no se le cambia la modalidad.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a la ficha' })).toHaveAttribute('href', '/students/11')
+    expect(screen.queryByRole('button', { name: 'Pasar a clase suelta' })).not.toBeInTheDocument()
+    expect(requestsTo(fetchFn, IMPACT_11)).toHaveLength(0)
+  })
+
+  it('DI187_aScheduledConflictOnTheActionShowsItsText', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [MONTHLY_PROFILE]: () => jsonResponse(200, luciaProfile),
+      [IMPACT_11]: () => jsonResponse(200, toDropInImpact()),
+      [CHANGE_11]: () => errorResponse(409, 'withdrawal_scheduled', 'otro texto'),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/students/11/enrollment' })
+
+    await screen.findByRole('heading', { name: 'Qué cambia' })
+    await user.click(screen.getByRole('button', { name: 'Pasar a clase suelta' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, pasar a clase suelta' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Ya tiene la baja programada.')
   })
 
   it('RF05_loadingShowsTheTextAndTheActionWaits', async () => {

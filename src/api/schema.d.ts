@@ -207,6 +207,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/apply-scheduled-withdrawals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the scheduled withdrawals that are due (RF-21, RN-21, DI-187)
+         * @description Every active student whose withdrawal effective date is today or earlier becomes inactive without a fixed slot. Idempotent: a second run changes nothing, and a missed run is made up by the next one.
+         */
+        post: operations["applyScheduledWithdrawals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/close-attendance": {
         parameters: {
             query?: never;
@@ -1244,6 +1264,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/{id}/scheduled-withdrawal/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a scheduled withdrawal (RF-21, DI-187)
+         * @description The student keeps being active and the fixed bookings the scheduling cancelled are generated again. Make-up bookings and requests it cancelled are not restored.
+         */
+        post: operations["cancelScheduledWithdrawal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/{id}/withdraw": {
         parameters: {
             query?: never;
@@ -1255,7 +1295,7 @@ export interface paths {
         put?: never;
         /**
          * Withdraw a student without a request (CU-11 variant b, RF-21, RN-09)
-         * @description The student becomes inactive and loses the fixed slot; future bookings are cancelled with the entitlement returned. A pending request of the student is applied too.
+         * @description The student becomes inactive and loses the fixed slot; future bookings are cancelled with the entitlement returned. A pending request of the student is applied too. A monthly student whose current month is paid is not withdrawn now: the withdrawal is scheduled for the 1st of next month (effectiveDate) and only what is on or after that date is cancelled (DI-187).
          */
         post: operations["withdrawStudent"];
         delete?: never;
@@ -1273,7 +1313,7 @@ export interface paths {
         };
         /**
          * What withdrawing the student would do (CU-11 steps 2a to 2c)
-         * @description Future bookings by type, the open make-up request, the unfinished pieces, the owed months and whether the current month is paid.
+         * @description Future bookings by type, the open make-up request, the unfinished pieces, the owed months and whether the current month is paid. The bookings and the request listed are what the withdrawal cancels; when it would be scheduled (effectiveDate), the lessons before that date are in keptBookings and keptMakeupRequest (DI-187, DI-189).
          */
         get: operations["getWithdrawalImpact"];
         put?: never;
@@ -1330,7 +1370,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Apply a pending withdrawal request (CU-11 variant a, RF-21) */
+        /**
+         * Apply a pending withdrawal request (CU-11 variant a, RF-21)
+         * @description Same effect as the direct withdrawal: immediate, or scheduled for the 1st of next month when the current month is paid (DI-187).
+         */
         post: operations["applyWithdrawalRequest"];
         delete?: never;
         options?: never;
@@ -1342,6 +1385,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AffectedFixedStudentResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description Whether the student has a pending withdrawal request; deactivating the slot closes it (DI-190, DI-194) */
+            pendingWithdrawalRequest: boolean;
+            phone: string;
+            /**
+             * Format: date
+             * @description The 1st of the month the student's scheduled withdrawal takes effect (DI-187); deactivating the slot applies it now (DI-191). Null when none is scheduled
+             */
+            withdrawalEffectiveDate?: string | null;
+        };
         AffectedLessonResponse: {
             /** Format: date */
             lessonDate: string;
@@ -1355,6 +1411,11 @@ export interface components {
         };
         AppliedWithdrawalResponse: {
             cancelled: components["schemas"]["CancelledResponse"];
+            /**
+             * Format: date
+             * @description Null: applied now; otherwise the student attends until the day before (DI-187)
+             */
+            effectiveDate?: string | null;
             request: components["schemas"]["WithdrawalRequestResponse"];
         };
         AssignFixedSlotRequest: {
@@ -1632,6 +1693,8 @@ export interface components {
             makeupBookings: components["schemas"]["UpcomingLessonResponse"][];
             name: string;
             openMakeupRequest?: components["schemas"]["OpenMakeupRequestResponse"] | null;
+            /** @description True when a change to DROP_IN would close the student's pending withdrawal request (DI-190) */
+            pendingWithdrawalRequest: boolean;
             /** Format: int64 */
             studentId: number;
             /** @enum {string} */
@@ -1639,6 +1702,11 @@ export interface components {
         };
         EnrollmentChangeResponse: {
             cancelled: components["schemas"]["CancelledResponse"];
+            /**
+             * Format: int32
+             * @description 1 when the student's pending withdrawal request was closed (DI-190), 0 otherwise
+             */
+            closedWithdrawalRequests: number;
             student: components["schemas"]["StudentProfileResponse"];
         };
         EnrollmentTypeRequest: {
@@ -1930,9 +1998,14 @@ export interface components {
             nextCursor?: string | null;
         };
         MyWithdrawalRequestsResponse: {
-            /** @description True when the student is active, monthly and has a fixed slot */
+            /** @description True when the student is active, monthly, has a fixed slot and no scheduled withdrawal */
             canRequest: boolean;
             items: components["schemas"]["WithdrawalRequestResponse"][];
+            /**
+             * Format: date
+             * @description The 1st of the month the student leaves, when the withdrawal is scheduled (DI-187). Null otherwise
+             */
+            withdrawalEffectiveDate?: string | null;
         };
         NextLessonResponse: {
             /**
@@ -2377,14 +2450,19 @@ export interface components {
              * @description Scheduled fixed bookings of lessons that have not started
              */
             fixedBookings: number;
-            /** @description Students whose fixed slot is this one: they stay monthly without a fixed slot */
-            fixedStudents: components["schemas"]["AffectedStudentResponse"][];
+            /** @description Students whose fixed slot is this one: they stay monthly without a fixed slot, except those with a scheduled withdrawal, who leave now (DI-191) */
+            fixedStudents: components["schemas"]["AffectedFixedStudentResponse"][];
             makeupBookings: components["schemas"]["AffectedLessonResponse"][];
             /** @description Open make-up requests whose lesson would be in this slot */
             openRequests: components["schemas"]["AffectedLessonResponse"][];
             slot: components["schemas"]["SlotResponse"];
         };
         SlotDeactivationResponse: {
+            /**
+             * Format: int32
+             * @description Pending withdrawal requests of the released students that were closed (DI-190)
+             */
+            closedWithdrawalRequests: number;
             /** Format: int32 */
             dropInBookings: number;
             /** Format: int32 */
@@ -2481,6 +2559,11 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+            /**
+             * Format: date
+             * @description The 1st of the month the student leaves, when the withdrawal is scheduled (DI-187); the student attends until the day before. Null otherwise
+             */
+            withdrawalEffectiveDate?: string | null;
         };
         StudentPaymentsResponse: {
             dropInBookings: components["schemas"]["DropInBookingPaymentResponse"][];
@@ -2516,6 +2599,11 @@ export interface components {
             phone: string;
             /** @description Scheduled classes that have not started, by date and start time */
             upcomingLessons: components["schemas"]["UpcomingLessonResponse"][];
+            /**
+             * Format: date
+             * @description The 1st of the month the student leaves, when the withdrawal is scheduled (DI-187); the student attends until the day before. Null otherwise
+             */
+            withdrawalEffectiveDate?: string | null;
         };
         TodayBookingResponse: {
             /** @description The marks the teacher can still apply; empty when the window is closed (DI-70) */
@@ -2704,8 +2792,17 @@ export interface components {
             /** @description Whether the current month's fee is already paid (CU-11 2c) */
             currentMonthPaid: boolean;
             dropInBookings: components["schemas"]["UpcomingLessonResponse"][];
+            /**
+             * Format: date
+             * @description Null: the withdrawal would be applied now. Otherwise it would be scheduled for this day and the student attends until the day before (DI-187)
+             */
+            effectiveDate?: string | null;
             fixedBookings: components["schemas"]["UpcomingLessonResponse"][];
             fixedSlot?: components["schemas"]["FixedSlotResponse"] | null;
+            /** @description Scheduled lessons before the effective date: the student still attends them. Empty when the withdrawal would be immediate */
+            keptBookings: components["schemas"]["UpcomingLessonResponse"][];
+            /** @description The open make-up request for a lesson before the effective date, which stays open. Null when there is none */
+            keptMakeupRequest?: components["schemas"]["OpenMakeupRequestResponse"] | null;
             makeupBookings: components["schemas"]["UpcomingLessonResponse"][];
             name: string;
             openMakeupRequest?: components["schemas"]["OpenMakeupRequestResponse"] | null;
@@ -2740,10 +2837,10 @@ export interface components {
         };
         WithdrawalRequestResponse: {
             /**
-             * @description CANCELLATION when the student took it back; null otherwise
+             * @description CANCELLATION when the student took it back; ENROLLMENT_CHANGE or SLOT_DEACTIVATED when the workshop closed it (DI-190); null otherwise
              * @enum {string|null}
              */
-            closeReason?: "CANCELLATION" | null;
+            closeReason?: "CANCELLATION" | "ENROLLMENT_CHANGE" | "SLOT_DEACTIVATED" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: int64 */
@@ -2761,6 +2858,11 @@ export interface components {
         };
         WithdrawalResultResponse: {
             cancelled: components["schemas"]["CancelledResponse"];
+            /**
+             * Format: date
+             * @description Null: applied now; otherwise the student attends until the day before (DI-187)
+             */
+            effectiveDate?: string | null;
             student: components["schemas"]["StudentProfileResponse"];
         };
         WithdrawalStudentResponse: {
@@ -3336,6 +3438,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    applyScheduledWithdrawals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run finished; affected is the number of students it withdrew */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobRunResponse"];
+                };
+            };
+            /** @description not_authenticated: the service token is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description service_busy: the database was busy for at least one student; the others were applied and the timer runs it again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -5715,7 +5855,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description withdrawal_already_requested. not_monthly_with_fixed_slot: a drop-in student, or one without a fixed slot. student_inactive */
+            /** @description withdrawal_already_requested. not_monthly_with_fixed_slot: a drop-in student, or one without a fixed slot. student_inactive. withdrawal_scheduled: the withdrawal is already scheduled (DI-187) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5989,7 +6129,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description status_conflict: the student already has that type. student_inactive */
+            /** @description status_conflict: the student already has that type. student_inactive. withdrawal_scheduled (DI-187) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6179,7 +6319,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description status_conflict: the student already has that type. student_inactive */
+            /** @description status_conflict: the student already has that type. student_inactive. withdrawal_scheduled (DI-187) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6250,7 +6390,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. slot_inactive. fixed_students_full: the slot already has as many fixed students as its capacity; details is FixedStudentsFullDetails (DI-66) */
+            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. withdrawal_scheduled (DI-187). slot_inactive. fixed_students_full: the slot already has as many fixed students as its capacity; details is FixedStudentsFullDetails (DI-66) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6659,6 +6799,55 @@ export interface operations {
             };
         };
     };
+    cancelScheduledWithdrawal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The student as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudentProfileResponse"];
+                };
+            };
+            /** @description not_found: the id is not a student */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description status_conflict: the student has no scheduled withdrawal (or the job applied it first) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     withdrawStudent: {
         parameters: {
             query?: never;
@@ -6701,7 +6890,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description status_conflict: the student is already inactive */
+            /** @description status_conflict: the student is already inactive; withdrawal_scheduled: the withdrawal is already scheduled */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6750,7 +6939,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description status_conflict: the student is already inactive */
+            /** @description status_conflict: the student is already inactive; withdrawal_scheduled: the withdrawal is already scheduled */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6877,7 +7066,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description status_conflict: the request is not pending any more */
+            /** @description status_conflict: the request is not pending any more; withdrawal_scheduled: the student's withdrawal is already scheduled */
             409: {
                 headers: {
                     [name: string]: unknown;

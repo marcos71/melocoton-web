@@ -11,7 +11,7 @@ import {
   stubTeacherHome,
 } from '../test/utils'
 import { emptyPendingItems } from './makeupRequestFixtures'
-import { busyImpact, noCancelled, withdrawalImpact, withdrawalRequestDetail } from './withdrawalFixtures'
+import { busyImpact, noCancelled, scheduledImpact, withdrawalImpact, withdrawalRequestDetail } from './withdrawalFixtures'
 
 const DETAIL = 'GET /api/v1/withdrawal-requests/7'
 const APPLY = 'POST /api/v1/withdrawal-requests/7/apply'
@@ -86,7 +86,7 @@ describe('WithdrawalRequestScreen', () => {
     expect(kept.getByText('Sus piezas y sus pagos.')).toBeInTheDocument()
     expect(kept.getByText('Piezas sin terminar: Taza, Plato. Las pueden seguir trabajando.')).toBeInTheDocument()
     expect(kept.getByText('Adeuda octubre 2026: la deuda se mantiene.')).toBeInTheDocument()
-    expect(kept.getByText('Ya pagó noviembre 2026.')).toBeInTheDocument()
+    expect(kept.queryByText(/Ya pagó/)).not.toBeInTheDocument()
   })
 
   it('DI188_noCancelLinkAndTheNoticeComesBeforeTheAction', async () => {
@@ -226,6 +226,53 @@ describe('WithdrawalRequestScreen', () => {
     const button = await screen.findByRole('button', { name: 'Aplicar baja' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription('Sin conexión: hace falta internet para aplicar la baja.')
+  })
+})
+
+describe('WithdrawalRequestScreen: scheduled withdrawal (DI-187)', () => {
+  it('DI187_listsWhatStaysAndSchedulesWithTheDateInTheNotice', async () => {
+    const user = userEvent.setup()
+    const fetchFn = stubApi({
+      [DETAIL]: () => jsonResponse(200, withdrawalRequestDetail({ impact: scheduledImpact() })),
+      [APPLY]: () =>
+        jsonResponse(200, {
+          request: { id: 7, status: 'APPLIED', createdAt: '2026-11-18T15:00:00Z' },
+          cancelled: noCancelled,
+          effectiveDate: '2026-12-01',
+        }),
+      [PENDING]: emptyPendingItems,
+    })
+    renderRequest()
+
+    const kept = within(await screen.findByRole('region', { name: 'Sigue hasta el 30 de nov de 2026' }))
+    expect(kept.getByText('Su solicitud de recuperación del 27 de nov de 2026 sigue abierta.')).toBeInTheDocument()
+    expect(kept.getByText('Mar 24 de nov · 18:00 · Fija')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Aplicar baja' }))
+    const dialog = screen.getByRole('alertdialog', {
+      name: '¿Programar la baja de Lucía Pérez para el 1 de dic de 2026?',
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, programar la baja' }))
+
+    expect(
+      await screen.findByText('Programamos la baja de Lucía Pérez para el 1 de dic de 2026.'),
+    ).toBeInTheDocument()
+    expect(requestsTo(fetchFn, APPLY)).toHaveLength(1)
+  })
+
+  it('DI187_aScheduledConflictOnApplyShowsItsText', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [DETAIL]: () => jsonResponse(200, withdrawalRequestDetail()),
+      [APPLY]: () => errorResponse(409, 'withdrawal_scheduled', 'otro texto'),
+      [PENDING]: emptyPendingItems,
+    })
+    renderRequest()
+
+    await user.click(await screen.findByRole('button', { name: 'Aplicar baja' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, aplicar la baja' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Ya tiene la baja programada.')
   })
 })
 

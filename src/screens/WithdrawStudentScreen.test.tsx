@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { onlineManager } from '@tanstack/react-query'
 import { brunoProfile, luciaProfile } from '../test/students'
 import { errorResponse, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
-import { busyImpact, noCancelled, withdrawalImpact } from './withdrawalFixtures'
+import { busyImpact, noCancelled, scheduledImpact, withdrawalImpact } from './withdrawalFixtures'
 
 const PROFILE = 'GET /api/v1/students/11'
 const IMPACT = 'GET /api/v1/students/11/withdrawal-impact'
@@ -228,5 +228,108 @@ describe('WithdrawStudentScreen', () => {
     const button = await screen.findByRole('button', { name: 'Dar de baja' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription('Sin conexión: hace falta internet para dar de baja.')
+  })
+
+  it('DI187_aScheduledWithdrawalExplainsWhatStaysAndWhatIsCancelled', async () => {
+    stubApi(baseRoutes(scheduledImpact()))
+    renderWithdraw()
+
+    expect(
+      await screen.findByText(
+        'Tiene el mes pago: la baja se programa para el 1 de dic de 2026. Viene a sus clases hasta el 30 de nov de 2026.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('La baja se aplica ahora.')).not.toBeInTheDocument()
+    const kept = within(screen.getByRole('region', { name: 'Sigue hasta el 30 de nov de 2026' }))
+    expect(kept.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Mar 24 de nov · 18:00 · Fija',
+      'Jue 26 de nov · 18:00 · Recuperación',
+      'Su solicitud de recuperación del 27 de nov de 2026 sigue abierta.',
+    ])
+    const cancel = within(screen.getByRole('region', { name: 'Qué se cancela desde el 1 de dic de 2026' }))
+    expect(
+      cancel.getByText('Su turno fijo (Martes 18:00 a 20:00) se libera y se cancelan sus clases desde esa fecha.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Ya pagó/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dar de baja' })).toBeInTheDocument()
+  })
+
+  it('DI187_scheduledDialogAndSuccessNoticeCarryTheDate', async () => {
+    const user = userEvent.setup()
+    const scheduledLucia = { ...luciaProfile, withdrawalEffectiveDate: '2026-12-01' }
+    let done = false
+    stubApi({
+      [PROFILE]: () => jsonResponse(200, done ? scheduledLucia : luciaProfile),
+      [IMPACT]: () => jsonResponse(200, scheduledImpact()),
+      [WITHDRAW]: () => {
+        done = true
+        return jsonResponse(200, { student: scheduledLucia, cancelled: noCancelled, effectiveDate: '2026-12-01' })
+      },
+    })
+    renderWithdraw()
+
+    await screen.findByRole('heading', { name: 'Qué se cancela desde el 1 de dic de 2026' })
+    await user.click(screen.getByRole('button', { name: 'Dar de baja' }))
+    const dialog = screen.getByRole('alertdialog', {
+      name: '¿Programar la baja de Lucía Pérez para el 1 de dic de 2026?',
+    })
+    expect(dialog).toHaveTextContent(
+      'Sigue activo y viene a sus clases hasta el 30 de nov de 2026. El 1 de dic de 2026 queda inactivo: se libera su turno fijo y se cancelan sus próximas clases. La podés cancelar desde su ficha.',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, programar la baja' }))
+
+    expect(
+      await screen.findByText('Lucía Pérez tiene la baja programada para el 1 de dic de 2026.'),
+    ).toBeInTheDocument()
+  })
+
+  it('DI187_aProfileWithAScheduledWithdrawalShowsTheBlockedStateAndNoForm', async () => {
+    const fetchFn = stubApi({
+      [PROFILE]: () => jsonResponse(200, { ...luciaProfile, withdrawalEffectiveDate: '2026-12-01' }),
+    })
+    renderWithdraw()
+
+    expect(await screen.findByText('Ya tiene la baja programada para el 1 de dic de 2026.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a la ficha' })).toHaveAttribute('href', '/students/11')
+    expect(screen.queryByRole('button', { name: 'Dar de baja' })).not.toBeInTheDocument()
+    expect(requestsTo(fetchFn, IMPACT)).toHaveLength(0)
+  })
+
+  it('DI187_aScheduledConflictOnTheImpactReadsTheProfileAgain', async () => {
+    let scheduled = false
+    const fetchFn = stubApi({
+      [PROFILE]: () =>
+        jsonResponse(200, scheduled ? { ...luciaProfile, withdrawalEffectiveDate: '2026-12-01' } : luciaProfile),
+      [IMPACT]: () => {
+        scheduled = true
+        return errorResponse(409, 'withdrawal_scheduled', 'Ya tiene la baja programada.')
+      },
+    })
+    renderWithdraw()
+
+    expect(await screen.findByText('Ya tiene la baja programada para el 1 de dic de 2026.')).toBeInTheDocument()
+    expect(requestsTo(fetchFn, PROFILE).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('DI187_aScheduledConflictOnTheActionShowsItsTextAndTheBlockedState', async () => {
+    const user = userEvent.setup()
+    let scheduled = false
+    stubApi({
+      [PROFILE]: () =>
+        jsonResponse(200, scheduled ? { ...luciaProfile, withdrawalEffectiveDate: '2026-12-01' } : luciaProfile),
+      [IMPACT]: () => jsonResponse(200, busyImpact()),
+      [WITHDRAW]: () => {
+        scheduled = true
+        return errorResponse(409, 'withdrawal_scheduled', 'otro texto')
+      },
+    })
+    renderWithdraw()
+
+    await screen.findByRole('heading', { name: 'Qué se cancela' })
+    await user.click(screen.getByRole('button', { name: 'Dar de baja' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, dar de baja' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Ya tiene la baja programada.')
+    expect(await screen.findByText('Ya tiene la baja programada para el 1 de dic de 2026.')).toBeInTheDocument()
   })
 })

@@ -261,3 +261,9 @@
     outline-offset: 2px;
   }
 }
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

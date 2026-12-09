@@ -44,6 +44,7 @@ export const luciaItem = {
   active: true,
   enrollmentType: 'MONTHLY',
   fixedSlot: fixedTuesday,
+  withdrawalEffectiveDate: null,
 }
 
 export const luisItem = {
@@ -52,6 +53,7 @@ export const luisItem = {
   active: true,
   enrollmentType: 'MONTHLY',
   fixedSlot: null,
+  withdrawalEffectiveDate: null,
 }
 
 export const lucasItem = {
@@ -60,6 +62,7 @@ export const lucasItem = {
   active: true,
   enrollmentType: 'DROP_IN',
   fixedSlot: null,
+  withdrawalEffectiveDate: null,
 }
 
 export const brunoItem = {
@@ -68,6 +71,7 @@ export const brunoItem = {
   active: false,
   enrollmentType: 'MONTHLY',
   fixedSlot: null,
+  withdrawalEffectiveDate: null,
 }
 
 export function lesson(
@@ -97,6 +101,7 @@ export const luciaProfile = {
   enrollmentType: 'MONTHLY',
   monthlyStartDate: '2026-11-02',
   fixedSlot: fixedTuesday,
+  withdrawalEffectiveDate: null,
   paymentStanding: 'UP_TO_DATE',
   owedMonths: [],
   upcomingLessons: [lesson(101, '2026-11-24', 'FIXED'), lesson(102, '2026-12-01', 'FIXED')],
@@ -123,6 +128,7 @@ export const lucasProfile = {
   enrollmentType: 'DROP_IN',
   monthlyStartDate: null,
   fixedSlot: null,
+  withdrawalEffectiveDate: null,
   paymentStanding: null,
   owedMonths: [],
   upcomingLessons: [

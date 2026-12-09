@@ -22,6 +22,31 @@ function renderHome() {
 const section = () => screen.findByRole('region', { name: 'Baja del taller' })
 
 describe('MyWithdrawal (Inicio)', () => {
+  it('DI187_aScheduledWithdrawalShowsTheBadgeAndTheDatesWithNoAction', async () => {
+    stubApi({
+      [MAKEUPS]: () => jsonResponse(200, []),
+      [LIST]: () =>
+        jsonResponse(200, {
+          canRequest: false,
+          items: [pendingItem],
+          withdrawalEffectiveDate: '2026-12-01',
+        }),
+    })
+    renderHome()
+
+    const baja = within(await section())
+    expect(await baja.findByText('Baja programada')).toBeInTheDocument()
+    expect(
+      baja.getByText(
+        'Tu baja se aplica el 1 de dic de 2026. Hasta el 30 de nov de 2026 seguís viniendo a tus clases.',
+      ),
+    ).toBeInTheDocument()
+    expect(baja.queryByText('Pendiente')).not.toBeInTheDocument()
+    expect(baja.queryByRole('link', { name: 'Solicitar baja' })).not.toBeInTheDocument()
+    expect(baja.queryByRole('button')).not.toBeInTheDocument()
+    expect(baja.queryByText(/hablá con la docente/)).not.toBeInTheDocument()
+  })
+
   it('RF20_pendingRequestShowsStatusAndCancel', async () => {
     const user = userEvent.setup()
     let cancelled = false

@@ -14,6 +14,9 @@ export function withdrawalImpact(overrides: Record<string, unknown> = {}) {
     owedMonths: [],
     currentMonthPaid: false,
     pendingWithdrawalRequestId: null,
+    effectiveDate: null,
+    keptBookings: [],
+    keptMakeupRequest: null,
     ...overrides,
   }
 }
@@ -25,6 +28,23 @@ export function busyImpact(overrides: Record<string, unknown> = {}) {
     fixedBookings: [lesson(101, '2026-11-24', 'FIXED'), lesson(102, '2026-12-01', 'FIXED')],
     makeupBookings: [lesson(103, '2026-11-26', 'MAKEUP')],
     openMakeupRequest: { requestId: 9, lessonDate: '2026-12-03', slotId: 3 },
+    ...overrides,
+  })
+}
+
+/**
+ * A monthly student with the month paid (DI-187): the withdrawal is scheduled for 1 Dec, so the
+ * lesson of 24 Nov and the request for 26 Nov stay, and what is after the date is cancelled.
+ */
+export function scheduledImpact(overrides: Record<string, unknown> = {}) {
+  return busyImpact({
+    currentMonthPaid: true,
+    effectiveDate: '2026-12-01',
+    fixedBookings: [lesson(102, '2026-12-01', 'FIXED')],
+    makeupBookings: [],
+    keptBookings: [lesson(101, '2026-11-24', 'FIXED'), lesson(103, '2026-11-26', 'MAKEUP')],
+    keptMakeupRequest: { requestId: 9, lessonDate: '2026-11-27', slotId: 3 },
+    openMakeupRequest: null,
     ...overrides,
   })
 }

@@ -18,6 +18,7 @@ import {
   formatWeekdayPlural,
   overbookedText,
 } from '../lib/format'
+import { scheduledReason } from '../lib/withdrawals'
 import { assignmentNotice } from '../lib/assignmentNotice'
 import { listFromState, type StudentNavState } from '../lib/navState'
 import { SLOT_CAPACITY, isFullOfFixedStudents } from '../lib/slotRules'
@@ -34,6 +35,7 @@ const ERROR_TEXTS: Record<string, string> = {
   slot_inactive: 'Ese turno está desactivado: no admite reservas nuevas. Elegí otro.',
   enrollment_type_mismatch: 'Solo un alumno mensual tiene turno fijo.',
   student_inactive: 'El alumno está inactivo.',
+  withdrawal_scheduled: 'Ya tiene la baja programada.',
   fixed_students_full: `Ese turno ya tiene ${SLOT_CAPACITY} alumnos fijos. Elegí otro turno.`,
 }
 
@@ -63,6 +65,17 @@ function unavailableReason(slot: SlotItem, current: StudentProfile['fixedSlot'])
   return undefined
 }
 
+/** Why the student cannot get a fixed slot at all, or null when the form applies. */
+function blockedReason(student: StudentProfile, replacing: boolean): string | null {
+  if (student.enrollmentType !== 'MONTHLY') return 'Solo un alumno mensual tiene turno fijo.'
+  if (!student.active) return 'El alumno está inactivo: no se le asignan turnos ni clases.'
+  if (student.withdrawalEffectiveDate) {
+    const what = replacing ? 'no se le cambia el turno fijo' : 'no se le asigna turno fijo'
+    return scheduledReason(student.withdrawalEffectiveDate, what)
+  }
+  return null
+}
+
 function FixedSlotForm({ student }: { student: StudentProfile }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -82,17 +95,14 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
 
   useBackTarget({ to: `/students/${student.id}`, label: 'Ficha', state: profileState })
 
-  if (student.enrollmentType !== 'MONTHLY' || !student.active) {
+  const blockedText = blockedReason(student, replacing)
+  if (blockedText !== null) {
     return (
       <section className={styles.screen}>
         <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
           Turno fijo
         </h1>
-        <p className={styles.empty}>
-          {student.enrollmentType !== 'MONTHLY'
-            ? 'Solo un alumno mensual tiene turno fijo.'
-            : 'El alumno está inactivo: no se le asignan turnos ni clases.'}
-        </p>
+        <p className={styles.empty}>{blockedText}</p>
       </section>
     )
   }

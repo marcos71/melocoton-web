@@ -16,7 +16,13 @@ import { PhoneLink } from '../components/PhoneLink'
 import { QueryError } from '../components/QueryError'
 import { WithdrawalImpactSummary } from '../components/WithdrawalImpactSummary'
 import { useBackTarget } from '../layout/backTarget'
-import { formatInstantDate, withdrawalConfirmText } from '../lib/withdrawals'
+import { formatDate } from '../lib/format'
+import {
+  formatInstantDate,
+  withdrawalConfirmLabel,
+  withdrawalConfirmText,
+  withdrawalConfirmTitle,
+} from '../lib/withdrawals'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useOnline } from '../lib/useOnline'
 import { useRouteId } from '../lib/useRouteId'
@@ -98,19 +104,19 @@ function Resolution({
   function confirm() {
     onError(null)
     apply.mutate(undefined, {
-      onSuccess: () =>
+      onSuccess: (result) => {
+        const text = result.effectiveDate
+          ? `Programamos la baja de ${student.name} para el ${formatDate(result.effectiveDate)}.`
+          : `Aplicamos la baja de ${student.name}.`
         void navigate('/pending', {
           state: {
-            notice: {
-              kind: 'success',
-              text: `Aplicamos la baja de ${student.name}.`,
-              link: { to: `/students/${student.id}`, label: 'Ver su ficha' },
-            },
+            notice: { kind: 'success', text, link: { to: `/students/${student.id}`, label: 'Ver su ficha' } },
           },
-        }),
+        })
+      },
       onError: (error) => {
         setConfirming(false)
-        onError(actionErrorText(error))
+        onError(actionErrorText(error, { byCode: { withdrawal_scheduled: 'Ya tiene la baja programada.' } }))
       },
     })
   }
@@ -147,9 +153,9 @@ function Resolution({
 
       {confirming && (
         <ConfirmDialog
-          title={`¿Aplicar la baja de ${student.name}?`}
+          title={withdrawalConfirmTitle(student.name, impact, `¿Aplicar la baja de ${student.name}?`)}
           description={withdrawalConfirmText(impact)}
-          confirmLabel="Sí, aplicar la baja"
+          confirmLabel={withdrawalConfirmLabel(impact, 'Sí, aplicar la baja')}
           pendingLabel="Aplicando…"
           cancelLabel="Volver"
           pending={apply.isPending}

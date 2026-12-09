@@ -4,6 +4,7 @@ import { pendingItemsQueryKey } from './pendingItems'
 import {
   enrollmentChangeImpactKey,
   enrollmentChangeImpactRootKey,
+  makeupsKey,
   paymentsQueryKey,
   paymentStandingsRootKey,
   studentDetailKey,
@@ -30,6 +31,8 @@ export function refreshAfterStudentChange(queryClient: QueryClient, studentId?: 
     lessonsQueryKey,
     todayQueryKey,
     withdrawalsKey,
+    // The calendar shows the fixed bookings a withdrawal cancels or an undo generates again.
+    makeupsKey,
     // Without a student (an applied request has none), every student's data and payments are old.
     studentId === undefined ? studentsQueryKey : studentDetailKey(studentId),
     studentId === undefined ? paymentsQueryKey : studentPaymentsKey(studentId),

@@ -14,11 +14,12 @@ import { Notice } from '../components/Notice'
 import { PhoneLink } from '../components/PhoneLink'
 import { QueryError } from '../components/QueryError'
 import { useBackTarget } from '../layout/backTarget'
-import { formatLessonDate, formatSlot, formatSlotLower } from '../lib/format'
+import { formatDate, formatLessonDate, formatSlot, formatSlotLower } from '../lib/format'
 import { normalizeSlotTime } from '../lib/slotRules'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useOnline } from '../lib/useOnline'
 import { useRouteId } from '../lib/useRouteId'
+import { joinSpanish } from '../lib/withdrawals'
 import screenStyles from './Screen.module.css'
 
 const FAILED_TEXT = 'No pudimos terminar de desactivar el turno.'
@@ -32,19 +33,65 @@ function isNothing(impact: SlotDeactivationImpact): boolean {
   )
 }
 
+type FixedStudent = SlotDeactivationImpact['fixedStudents'][number]
+type LeavingStudent = FixedStudent & { withdrawalEffectiveDate: string }
+
+function isLeaving(student: FixedStudent): student is LeavingStudent {
+  return Boolean(student.withdrawalEffectiveDate)
+}
+
+/**
+ * DI-191: a fixed student with a scheduled withdrawal leaves now (`leaving`); the rest only lose the
+ * slot (`staying`). Only a staying student can have a pending withdrawal request (`withRequest`).
+ */
+function splitFixed(impact: SlotDeactivationImpact) {
+  const staying: FixedStudent[] = []
+  const leaving: LeavingStudent[] = []
+  for (const student of impact.fixedStudents) {
+    if (isLeaving(student)) leaving.push(student)
+    else staying.push(student)
+  }
+  return { staying, leaving, withRequest: staying.filter((student) => student.pendingWithdrawalRequest) }
+}
+
+const names = (students: FixedStudent[]) => joinSpanish(students.map((student) => student.name))
+
+/** DI-190: the request line of the review, and its clause in the dialog and the Done state. */
+function requestsText(withRequest: FixedStudent[], one: string, many: string): string {
+  return withRequest.length === 1 ? one : many
+}
+
 /** The sentence of the confirmation: who loses the fixed slot, what is cancelled, what is given back. */
 function confirmText(impact: SlotDeactivationImpact): string {
-  const students = impact.fixedStudents.length
+  const { staying, leaving, withRequest } = splitFixed(impact)
   const hasLessons =
-    students > 0 || impact.makeupBookings.length > 0 || impact.dropInBookings.length > 0
+    impact.fixedStudents.length > 0 || impact.makeupBookings.length > 0 || impact.dropInBookings.length > 0
   const returned = impact.makeupBookings.length
+  const stayingClause =
+    staying.length === 0
+      ? []
+      : [`${staying.length === 1 ? '1 alumno queda' : `${staying.length} alumnos quedan`} sin turno fijo`]
+  const leavingClause =
+    leaving.length === 0
+      ? []
+      : [
+          leaving.length === 1
+            ? '1 alumno con baja programada queda inactivo desde hoy'
+            : `${leaving.length} alumnos con baja programada quedan inactivos desde hoy`,
+        ]
+  const students = [...stayingClause, ...leavingClause].join(' y ')
   const parts = [
-    students > 0
-      ? `${students === 1 ? '1 alumno queda' : `${students} alumnos quedan`} sin turno fijo; `
-      : '',
+    students ? `${students}; ` : '',
     hasLessons ? 'se cancelan las clases de este turno que no empezaron' : 'no se cancela ninguna clase',
     returned > 0
       ? ` y se ${returned === 1 ? 'devuelve 1 recuperación' : `devuelven ${returned} recuperaciones`}`
+      : '',
+    withRequest.length > 0
+      ? `, ${requestsText(
+          withRequest,
+          `se cierra la solicitud de baja de ${names(withRequest)}`,
+          `se cierran las solicitudes de baja de ${names(withRequest)}`,
+        )}`
       : '',
     '. No se puede volver a activar.',
   ]
@@ -251,15 +298,14 @@ function AffectedSections({ impact }: { impact: SlotDeactivationImpact }) {
       </p>
     )
   }
+  const { staying, leaving, withRequest } = splitFixed(impact)
   return (
     <>
-      {impact.fixedStudents.length > 0 && (
+      {staying.length > 0 && (
         <section aria-label="Alumnos fijos que quedan sin turno" className={screenStyles.listSection}>
-          <h2 className={screenStyles.sectionTitle}>
-            Alumnos fijos que quedan sin turno ({impact.fixedStudents.length})
-          </h2>
+          <h2 className={screenStyles.sectionTitle}>Alumnos fijos que quedan sin turno ({staying.length})</h2>
           <ul className={screenStyles.plainList}>
-            {impact.fixedStudents.map((student) => (
+            {staying.map((student) => (
               <li key={student.id}>
                 {student.name} · <PhoneLink name={student.name} phone={student.phone} />
               </li>
@@ -268,6 +314,34 @@ function AffectedSections({ impact }: { impact: SlotDeactivationImpact }) {
           <p>
             Se cancelan sus clases de este turno que todavía no empezaron. Siguen siendo mensuales: asignales
             otro turno desde su ficha.
+          </p>
+          {withRequest.length > 0 && (
+            <p>
+              {requestsText(
+                withRequest,
+                `La solicitud de baja de ${names(withRequest)} se cierra: sin turno fijo no la puede pedir.`,
+                `Las solicitudes de baja de ${names(withRequest)} se cierran: sin turno fijo no las pueden pedir.`,
+              )}
+            </p>
+          )}
+        </section>
+      )}
+      {leaving.length > 0 && (
+        <section aria-label="Alumnos con baja programada que quedan inactivos" className={screenStyles.listSection}>
+          <h2 className={screenStyles.sectionTitle}>
+            Alumnos con baja programada que quedan inactivos ({leaving.length})
+          </h2>
+          <ul className={screenStyles.plainList}>
+            {leaving.map((student) => (
+              <li key={student.id}>
+                {student.name} · baja programada para el {formatDate(student.withdrawalEffectiveDate)} ·{' '}
+                <PhoneLink name={student.name} phone={student.phone} />
+              </li>
+            ))}
+          </ul>
+          <p>
+            Se les aplica la baja ahora, sin esperar a esa fecha: se cancelan todas sus clases que todavía no
+            empezaron, también las de otros turnos, y su solicitud de recuperación abierta.
           </p>
         </section>
       )}
@@ -284,6 +358,7 @@ function AffectedSections({ impact }: { impact: SlotDeactivationImpact }) {
 }
 
 function Done({ impact }: { impact: SlotDeactivationImpact }) {
+  const { staying, leaving, withRequest } = splitFixed(impact)
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     headingRef.current?.focus()
@@ -293,13 +368,23 @@ function Done({ impact }: { impact: SlotDeactivationImpact }) {
       <h2 ref={headingRef} tabIndex={-1} className={screenStyles.sectionTitle}>
         Listo: Desactivamos el turno {formatSlotLower(normalizeSlotTime(impact.slot))}.
       </h2>
-      {impact.fixedStudents.length > 0 && (
+      {leaving.length > 0 && <p>Se les aplicó la baja a {names(leaving)}.</p>}
+      {withRequest.length > 0 && (
+        <p>
+          {requestsText(
+            withRequest,
+            `Cerramos la solicitud de baja de ${names(withRequest)}.`,
+            `Cerramos las solicitudes de baja de ${names(withRequest)}.`,
+          )}
+        </p>
+      )}
+      {staying.length > 0 && (
         <section aria-labelledby="reassign-title" className={screenStyles.listSection}>
           <h3 id="reassign-title" className={screenStyles.subTitle}>
             Asignales otro turno
           </h3>
           <ul className={screenStyles.plainList}>
-            {impact.fixedStudents.map((student) => (
+            {staying.map((student) => (
               <li key={student.id} className={screenStyles.listSection}>
                 <span>{student.name}</span>
                 <Link

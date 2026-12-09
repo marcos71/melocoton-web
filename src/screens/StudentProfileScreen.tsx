@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { actionErrorText } from '../api/actionErrors'
 import { useCancelDropInBooking } from '../api/bookings'
@@ -25,7 +25,9 @@ import { useNow } from '../lib/useNow'
 import { useRouteId } from '../lib/useRouteId'
 import { useWideScreen } from '../lib/useWideScreen'
 import { lessonStarted } from '../lib/workshopTime'
+import { scheduledReason } from '../lib/withdrawals'
 import screenStyles from './Screen.module.css'
+import { ScheduledWithdrawalBlock } from './ScheduledWithdrawalBlock'
 import styles from './StudentProfileScreen.module.css'
 import { StudentGate } from './StudentGate'
 
@@ -95,7 +97,15 @@ function DebtBlocked({
 
 function Profile({ student }: { student: StudentProfile }) {
   const location = useLocation()
-  const headingRef = useHeadingFocus()
+  const focusOnEntering = useHeadingFocus()
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
+  const setHeadingRef = useCallback(
+    (element: HTMLHeadingElement | null) => {
+      headingRef.current = element
+      focusOnEntering(element)
+    },
+    [focusOnEntering],
+  )
   const upcomingRef = useRef<HTMLHeadingElement>(null)
   const now = useNow()
   const wide = useWideScreen()
@@ -106,6 +116,7 @@ function Profile({ student }: { student: StudentProfile }) {
   const [expanded, setExpanded] = useState(false)
   const [target, setTarget] = useState<UpcomingLesson | null>(null)
   const [cancelError, setCancelError] = useState<string | null>(null)
+  const [scheduledError, setScheduledError] = useState<string | null>(null)
   const cancel = useCancelDropInBooking(student.id)
   const slots = useActiveSlotsQuery({ enabled: monthly && student.active && !student.fixedSlot })
 
@@ -116,6 +127,8 @@ function Profile({ student }: { student: StudentProfile }) {
   const shown = wide || expanded ? lessons : lessons.slice(0, VISIBLE_LESSONS)
   const noSlotsInWorkshop = slots.isSuccess && slots.data.length === 0
   const debt = closedSpanDebt(student)
+  /** DI-187: the date of the scheduled withdrawal; it comes before the debt, as the API checks it first. */
+  const scheduledDate = student.active ? (student.withdrawalEffectiveDate ?? null) : null
 
   function confirmCancel() {
     if (!target) return
@@ -137,15 +150,34 @@ function Profile({ student }: { student: StudentProfile }) {
   return (
     <section className={styles.page}>
       <div className={styles.titleBlock}>
-        <h1 ref={headingRef} tabIndex={-1} className={screenStyles.title}>
+        <h1 ref={setHeadingRef} tabIndex={-1} className={screenStyles.title}>
           {student.name}
         </h1>
-        <div>
+        <div className={styles.badges}>
           <StatusBadge variant={student.active ? 'outline' : 'filled'}>
             {student.active ? 'Activo' : 'Inactivo'}
           </StatusBadge>
+          {scheduledDate && <StatusBadge>Baja programada</StatusBadge>}
         </div>
       </div>
+
+      {scheduledDate && (
+        <ScheduledWithdrawalBlock
+          studentId={student.id}
+          studentName={student.name}
+          effectiveDate={scheduledDate}
+          onCancelled={(text) => {
+            setScheduledError(null)
+            setNotice({ kind: 'success', text })
+            headingRef.current?.focus()
+          }}
+          onFailed={(text) => {
+            setNotice(null)
+            setScheduledError(text)
+          }}
+        />
+      )}
+      {scheduledError && <Notice kind="error" text={scheduledError} onClose={() => setScheduledError(null)} />}
 
       {!student.active && (
         <div className={styles.section}>
@@ -245,7 +277,13 @@ function Profile({ student }: { student: StudentProfile }) {
                   {!student.active && (
                     <DisabledReason label="Cambiar turno fijo" reason={INACTIVE_REASON} />
                   )}
-                  {student.active && debt.length > 0 && (
+                  {scheduledDate && (
+                    <DisabledReason
+                      label="Cambiar turno fijo"
+                      reason={scheduledReason(scheduledDate, 'no se le cambia el turno fijo')}
+                    />
+                  )}
+                  {student.active && !scheduledDate && debt.length > 0 && (
                     <DebtBlocked
                       label="Cambiar turno fijo"
                       months={debt}
@@ -253,7 +291,7 @@ function Profile({ student }: { student: StudentProfile }) {
                       studentId={student.id}
                     />
                   )}
-                  {student.active && debt.length === 0 && (
+                  {student.active && !scheduledDate && debt.length === 0 && (
                     <Link
                       className={screenStyles.secondaryButton}
                       to={`/students/${student.id}/fixed-slot`}
@@ -271,7 +309,14 @@ function Profile({ student }: { student: StudentProfile }) {
                   {!student.active && (
                     <DisabledReason primary label="Asignar turno fijo" reason={INACTIVE_REASON} />
                   )}
-                  {student.active && debt.length > 0 && (
+                  {scheduledDate && (
+                    <DisabledReason
+                      primary
+                      label="Asignar turno fijo"
+                      reason={scheduledReason(scheduledDate, 'no se le asigna turno fijo')}
+                    />
+                  )}
+                  {student.active && !scheduledDate && debt.length > 0 && (
                     <DebtBlocked
                       primary
                       label="Asignar turno fijo"
@@ -280,7 +325,7 @@ function Profile({ student }: { student: StudentProfile }) {
                       studentId={student.id}
                     />
                   )}
-                  {student.active && debt.length === 0 && noSlotsInWorkshop && (
+                  {student.active && !scheduledDate && debt.length === 0 && noSlotsInWorkshop && (
                     <DisabledReason
                       primary
                       label="Asignar turno fijo"
@@ -291,7 +336,7 @@ function Profile({ student }: { student: StudentProfile }) {
                       </Link>
                     </DisabledReason>
                   )}
-                  {student.active && debt.length === 0 && !noSlotsInWorkshop && (
+                  {student.active && !scheduledDate && debt.length === 0 && !noSlotsInWorkshop && (
                     <Link
                       className={screenStyles.button}
                       to={`/students/${student.id}/fixed-slot`}
@@ -418,20 +463,35 @@ function Profile({ student }: { student: StudentProfile }) {
           <h2 id="student-account" className={styles.sectionTitle}>
             Cuenta
           </h2>
-          <Link
-            className={`${screenStyles.secondaryButton} ${styles.fullWidth}`}
-            to={`/students/${student.id}/enrollment`}
-            state={childState}
-          >
-            {monthly ? 'Pasar a clase suelta' : 'Pasar a mensual'}
-          </Link>
-          <Link
-            className={`${screenStyles.secondaryButton} ${styles.fullWidth}`}
-            to={`/students/${student.id}/withdraw`}
-            state={childState}
-          >
-            Dar de baja
-          </Link>
+          {scheduledDate ? (
+            <>
+              <DisabledReason
+                label="Pasar a clase suelta"
+                reason={scheduledReason(scheduledDate, 'no se le cambia la modalidad')}
+              />
+              <DisabledReason
+                label="Dar de baja"
+                reason={`Ya tiene la baja programada para el ${formatDate(scheduledDate)}.`}
+              />
+            </>
+          ) : (
+            <>
+              <Link
+                className={`${screenStyles.secondaryButton} ${styles.fullWidth}`}
+                to={`/students/${student.id}/enrollment`}
+                state={childState}
+              >
+                {monthly ? 'Pasar a clase suelta' : 'Pasar a mensual'}
+              </Link>
+              <Link
+                className={`${screenStyles.secondaryButton} ${styles.fullWidth}`}
+                to={`/students/${student.id}/withdraw`}
+                state={childState}
+              >
+                Dar de baja
+              </Link>
+            </>
+          )}
         </section>
       )}
 

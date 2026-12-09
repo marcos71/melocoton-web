@@ -14,7 +14,7 @@ import { TextAreaField } from '../components/TextAreaField'
 import { useBackTarget } from '../layout/backTarget'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useOnline } from '../lib/useOnline'
-import { CANNOT_REQUEST_REASON } from '../lib/withdrawals'
+import { CANNOT_REQUEST_REASON, studentScheduledText } from '../lib/withdrawals'
 import screenStyles from './Screen.module.css'
 
 const REASON_MAX = 500
@@ -28,6 +28,7 @@ type ReasonValues = z.infer<typeof reasonSchema>
 const WHILE_PENDING = ['Seguís viniendo a tu turno fijo como siempre.', 'Podés cancelarla desde Inicio.']
 
 const WHEN_APPLIED = [
+  'Si ya pagaste el mes, la baja se aplica el 1° del mes siguiente y seguís viniendo hasta fin de mes. Si no, se aplica en el momento.',
   'Se libera tu turno fijo y se cancelan tus próximas clases y recuperaciones.',
   'Si tenías una solicitud de recuperación abierta, se cancela.',
   'Tus piezas y tus pagos se conservan.',
@@ -78,7 +79,7 @@ export function RequestWithdrawalScreen() {
   return (
     <section className={screenStyles.screen}>
       <h1 ref={headingRef} tabIndex={-1} className={screenStyles.title}>
-        Solicitar baja
+        {requests.data?.withdrawalEffectiveDate ? 'Baja del taller' : 'Solicitar baja'}
       </h1>
 
       {requests.isPending && <p role="status">Cargando…</p>}
@@ -92,7 +93,11 @@ export function RequestWithdrawalScreen() {
         />
       )}
 
-      {requests.data && !requests.data.canRequest && (
+      {requests.data?.withdrawalEffectiveDate && (
+        <p>{studentScheduledText(requests.data.withdrawalEffectiveDate)}</p>
+      )}
+
+      {requests.data && !requests.data.withdrawalEffectiveDate && !requests.data.canRequest && (
         <>
           <DisabledReason primary label="Solicitar baja" reason={CANNOT_REQUEST_REASON} />
           <Link className={screenStyles.secondaryButton} to="/home">
@@ -101,7 +106,7 @@ export function RequestWithdrawalScreen() {
         </>
       )}
 
-      {requests.data?.canRequest && (
+      {requests.data && !requests.data.withdrawalEffectiveDate && requests.data.canRequest && (
         <form className={screenStyles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
           <p>Le pedís a la docente que te dé de baja del taller.</p>
           <ExplainerCard title="Mientras esté pendiente" items={WHILE_PENDING} />

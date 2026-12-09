@@ -4,6 +4,7 @@ import { callApi, neverArrived, retryRead } from './errors'
 import { pendingItemsQueryKey } from './pendingItems'
 import { studentDetailKey, withdrawalsKey } from './queryKeys'
 import type { components } from './schema'
+import type { StudentProfile } from './students'
 import { refreshAfterStudentChange } from './studentRefresh'
 
 export type WithdrawalImpact = components['schemas']['WithdrawalImpactResponse']
@@ -85,6 +86,16 @@ export function cancelMyWithdrawalRequest(
   )
 }
 
+/** POST /api/v1/students/{id}/scheduled-withdrawal/cancel (RF-21, DI-187): the student stays active. */
+export function cancelScheduledWithdrawal(
+  id: number,
+  client: ApiClient = apiClient,
+): Promise<StudentProfile> {
+  return callApi(() =>
+    client.POST('/api/v1/students/{id}/scheduled-withdrawal/cancel', { params: { path: { id } } }),
+  )
+}
+
 function validId(id: number): boolean {
   return Number.isInteger(id) && id > 0
 }
@@ -142,6 +153,20 @@ export function useWithdrawStudent(studentId: number) {
     (reason: string | undefined) => withdrawStudent(studentId, reason),
     (queryClient, result) => {
       queryClient.setQueryData(studentDetailKey(studentId), result.student)
+      void refreshAfterStudentChange(queryClient, studentId)
+    },
+    (queryClient) => {
+      void queryClient.invalidateQueries({ queryKey: withdrawalImpactKey(studentId) })
+      void queryClient.invalidateQueries({ queryKey: studentDetailKey(studentId) })
+    },
+  )
+}
+
+export function useCancelScheduledWithdrawal(studentId: number) {
+  return useWithdrawalAction(
+    () => cancelScheduledWithdrawal(studentId),
+    (queryClient, profile) => {
+      queryClient.setQueryData(studentDetailKey(studentId), profile)
       void refreshAfterStudentChange(queryClient, studentId)
     },
     (queryClient) => {

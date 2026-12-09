@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { actionErrorText, readErrorText } from '../api/actionErrors'
 import { ApiError } from '../api/errors'
 import type { StudentProfile } from '../api/students'
-import { useStudentQuery } from '../api/students'
+import { studentDetailKey, useStudentQuery } from '../api/students'
 import { useWithdrawalImpactQuery, useWithdrawStudent } from '../api/withdrawals'
 import { ActionError } from '../components/ActionError'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -20,7 +21,12 @@ import { listFromState, type StudentNavState } from '../lib/navState'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useOnline } from '../lib/useOnline'
 import { useRouteId } from '../lib/useRouteId'
-import { withdrawalConfirmText } from '../lib/withdrawals'
+import { formatDate } from '../lib/format'
+import {
+  withdrawalConfirmLabel,
+  withdrawalConfirmText,
+  withdrawalConfirmTitle,
+} from '../lib/withdrawals'
 import screenStyles from './Screen.module.css'
 import { StudentGate } from './StudentGate'
 
@@ -34,6 +40,9 @@ const reasonSchema = z.object({
 type ReasonValues = z.infer<typeof reasonSchema>
 
 const SKELETON_ROWS = [0, 1, 2]
+
+const INACTIVE_TEXT = 'El alumno ya está inactivo.'
+const SCHEDULED_TEXT = 'Ya tiene la baja programada.'
 
 /** CU-11 b, RF-21, DI-177: the lead teacher withdraws a student directly, with the impact in view. */
 export function WithdrawStudentScreen() {
@@ -58,31 +67,42 @@ function Withdraw({ student }: { student: StudentProfile }) {
   const profileState: StudentNavState = from ? { from } : {}
   const profilePath = `/students/${student.id}`
   useBackTarget({ to: profilePath, label: `Ficha de ${student.name}`, state: profileState })
+  /** Kept here, not in the form: after a conflict the profile is read again and the form goes away. */
+  const [actionError, setActionError] = useState<string | null>(null)
 
   return (
     <section className={screenStyles.screen}>
       <h1 ref={headingRef} tabIndex={-1} className={screenStyles.title}>
         Dar de baja a {student.name}
       </h1>
-      {student.active ? (
-        <WithdrawForm student={student} profileState={profileState} />
+      {actionError && <ActionError text={actionError} />}
+      {!student.active ? (
+        <Blocked text={INACTIVE_TEXT} profilePath={profilePath} profileState={profileState} />
+      ) : student.withdrawalEffectiveDate ? (
+        <Blocked
+          text={`Ya tiene la baja programada para el ${formatDate(student.withdrawalEffectiveDate)}.`}
+          profilePath={profilePath}
+          profileState={profileState}
+        />
       ) : (
-        <AlreadyInactive profilePath={profilePath} profileState={profileState} />
+        <WithdrawForm student={student} profileState={profileState} onError={setActionError} />
       )}
     </section>
   )
 }
 
-function AlreadyInactive({
+function Blocked({
+  text,
   profilePath,
   profileState,
 }: {
+  text: string
   profilePath: string
   profileState: StudentNavState
 }) {
   return (
     <>
-      <p className={screenStyles.empty}>El alumno ya está inactivo.</p>
+      <p className={screenStyles.empty}>{text}</p>
       <Link className={screenStyles.secondaryButton} to={profilePath} state={profileState}>
         Volver a la ficha
       </Link>
@@ -93,16 +113,18 @@ function AlreadyInactive({
 function WithdrawForm({
   student,
   profileState,
+  onError,
 }: {
   student: StudentProfile
   profileState: StudentNavState
+  onError: (text: string | null) => void
 }) {
   const navigate = useNavigate()
   const online = useOnline()
+  const queryClient = useQueryClient()
   const impact = useWithdrawalImpactQuery(student.id)
   const withdraw = useWithdrawStudent(student.id)
   const [confirmingReason, setConfirmingReason] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
@@ -110,31 +132,39 @@ function WithdrawForm({
   } = useForm<ReasonValues>({ resolver: zodResolver(reasonSchema), defaultValues: { reason: '' } })
 
   const profilePath = `/students/${student.id}`
-  const alreadyInactive = impact.error instanceof ApiError && impact.error.status === 409
+  const conflict = impact.error instanceof ApiError && impact.error.status === 409 ? impact.error.code : null
+  const alreadyInactive = conflict === 'student_inactive' || conflict === 'status_conflict'
+  const alreadyScheduled = conflict === 'withdrawal_scheduled'
+
+  // The profile on screen is old: read it again, and the screen shows the blocked state.
+  useEffect(() => {
+    if (alreadyScheduled) void queryClient.invalidateQueries({ queryKey: studentDetailKey(student.id) })
+  }, [alreadyScheduled, queryClient, student.id])
 
   function confirm(reason: string) {
-    setActionError(null)
+    onError(null)
     withdraw.mutate(reason, {
-      onSuccess: () => {
-        const state: StudentNavState = {
-          ...profileState,
-          notice: { kind: 'success', text: `${student.name} quedó inactivo.` },
-        }
+      onSuccess: (result) => {
+        const text = result.effectiveDate
+          ? `${student.name} tiene la baja programada para el ${formatDate(result.effectiveDate)}.`
+          : `${student.name} quedó inactivo.`
+        const state: StudentNavState = { ...profileState, notice: { kind: 'success', text } }
         void navigate(profilePath, { replace: true, state })
       },
       onError: (error) => {
         setConfirmingReason(null)
-        setActionError(actionErrorText(error))
+        onError(actionErrorText(error, { byCode: { withdrawal_scheduled: SCHEDULED_TEXT } }))
       },
     })
   }
 
-  if (alreadyInactive) {
+  if (alreadyInactive || alreadyScheduled) {
     return (
-      <>
-        {actionError && <ActionError text={actionError} />}
-        <AlreadyInactive profilePath={profilePath} profileState={profileState} />
-      </>
+      <Blocked
+        text={alreadyInactive ? INACTIVE_TEXT : SCHEDULED_TEXT}
+        profilePath={profilePath}
+        profileState={profileState}
+      />
     )
   }
 
@@ -164,7 +194,7 @@ function WithdrawForm({
         <Notice kind="info" text="Pidió la baja: al darlo de baja, su solicitud queda aplicada." />
       )}
       {impact.data && <WithdrawalImpactSummary impact={impact.data} />}
-      <Notice kind="info" text="La baja se aplica ahora." />
+      {!impact.data?.effectiveDate && <Notice kind="info" text="La baja se aplica ahora." />}
 
       <form
         className={screenStyles.form}
@@ -177,8 +207,6 @@ function WithdrawForm({
           error={errors.reason?.message}
           {...register('reason')}
         />
-
-        {actionError && <ActionError text={actionError} />}
 
         <div className={screenStyles.actions}>
           {!online ? (
@@ -203,9 +231,9 @@ function WithdrawForm({
 
       {confirmingReason !== null && impact.data && (
         <ConfirmDialog
-          title={`¿Dar de baja a ${student.name}?`}
+          title={withdrawalConfirmTitle(student.name, impact.data, `¿Dar de baja a ${student.name}?`)}
           description={withdrawalConfirmText(impact.data)}
-          confirmLabel="Sí, dar de baja"
+          confirmLabel={withdrawalConfirmLabel(impact.data, 'Sí, dar de baja')}
           pendingLabel="Dando de baja…"
           cancelLabel="Volver"
           pending={withdraw.isPending}

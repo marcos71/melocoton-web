@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { actionErrorText, readErrorText } from '../api/actionErrors'
 import { useCancelMyWithdrawalRequest, useMyWithdrawalRequestsQuery } from '../api/withdrawals'
-import { CANNOT_REQUEST_REASON, formatInstantDate } from '../lib/withdrawals'
+import { CANNOT_REQUEST_REASON, formatInstantDate, studentScheduledText } from '../lib/withdrawals'
 import { useOnline } from '../lib/useOnline'
 import screenStyles from '../screens/Screen.module.css'
 import { ActionError } from './ActionError'
@@ -24,6 +24,8 @@ export function MyWithdrawal() {
 
   // Only the pending request is shown: there is no history (DI-176).
   const pending = requests.data?.items.find((item) => item.status === 'PENDING')
+  /** DI-187: once the teacher scheduled it, it comes before the request and there is nothing to do. */
+  const scheduledDate = requests.data?.withdrawalEffectiveDate ?? null
 
   function confirmCancel() {
     if (!pending) return
@@ -65,7 +67,14 @@ export function MyWithdrawal() {
         />
       )}
 
-      {requests.data && pending && (
+      {requests.data && scheduledDate && (
+        <div className={styles.card}>
+          <StatusBadge>Baja programada</StatusBadge>
+          <p>{studentScheduledText(scheduledDate)}</p>
+        </div>
+      )}
+
+      {requests.data && !scheduledDate && pending && (
         <div className={styles.card}>
           <StatusBadge variant="filled">Pendiente</StatusBadge>
           <p>
@@ -89,7 +98,7 @@ export function MyWithdrawal() {
         </div>
       )}
 
-      {requests.data && !pending && requests.data.canRequest && (
+      {requests.data && !scheduledDate && !pending && requests.data.canRequest && (
         online ? (
           <Link className={`${screenStyles.secondaryButton} ${styles.fullWidth}`} to="/home/withdrawal">
             Solicitar baja
@@ -102,7 +111,7 @@ export function MyWithdrawal() {
         )
       )}
 
-      {requests.data && !pending && !requests.data.canRequest && (
+      {requests.data && !scheduledDate && !pending && !requests.data.canRequest && (
         <DisabledReason label="Solicitar baja" reason={CANNOT_REQUEST_REASON} />
       )}
 

@@ -10,8 +10,15 @@ const SLOTS = 'GET /api/v1/slots'
 afterEach(() => onlineManager.setOnline(true))
 
 const slot = { id: 3, dayOfWeek: 4, startTime: '18:00', endTime: '20:00', capacity: 12, active: true }
-const ana = { id: 21, name: 'Ana Gil', phone: '11 5555-0201' }
-const beto = { id: 22, name: 'Beto Paz', phone: '11 5555-0202' }
+const ana = { id: 21, name: 'Ana Gil', phone: '11 5555-0201', pendingWithdrawalRequest: false }
+const beto = { id: 22, name: 'Beto Paz', phone: '11 5555-0202', pendingWithdrawalRequest: false }
+const carla = {
+  id: 26,
+  name: 'Carla Rey',
+  phone: '11 5555-0206',
+  pendingWithdrawalRequest: false,
+  withdrawalEffectiveDate: '2027-01-01',
+}
 
 function impactOf(overrides: Record<string, unknown> = {}) {
   return {
@@ -223,5 +230,176 @@ describe('DeactivateSlotScreen', () => {
     renderApp({ role: 'ASSISTANT_TEACHER', path: '/slots/3/deactivate' })
 
     expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeInTheDocument()
+  })
+})
+
+describe('DeactivateSlotScreen: scheduled withdrawals and withdrawal requests (DI-190, DI-191)', () => {
+  const onlyDropIns = { fixedBookings: 0, makeupBookings: [], openRequests: [], dropInBookings: [] }
+
+  it('DI191_aLeavingStudentHasItsOwnSectionAndIsNotListedAsLosingTheSlot', async () => {
+    stubApi({ [IMPACT]: () => jsonResponse(200, impactOf({ fixedStudents: [ana, carla] })) })
+    renderDeactivate()
+
+    const staying = within(await screen.findByRole('region', { name: 'Alumnos fijos que quedan sin turno' }))
+    expect(staying.getByRole('heading', { name: 'Alumnos fijos que quedan sin turno (1)' })).toBeInTheDocument()
+    expect(staying.queryByText(/Carla Rey/)).not.toBeInTheDocument()
+    const leaving = within(screen.getByRole('region', { name: 'Alumnos con baja programada que quedan inactivos' }))
+    expect(leaving.getByRole('heading', { name: 'Alumnos con baja programada que quedan inactivos (1)' })).toBeInTheDocument()
+    expect(leaving.getByText(/Carla Rey · baja programada para el 1 de ene de 2027/)).toBeInTheDocument()
+    expect(leaving.getByRole('link', { name: 'Llamar a Carla Rey, 11 5555-0206' })).toHaveAttribute('href', 'tel:1155550206')
+    expect(
+      leaving.getByText(
+        'Se les aplica la baja ahora, sin esperar a esa fecha: se cancelan todas sus clases que todavía no empezaron, también las de otros turnos, y su solicitud de recuperación abierta.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('DI191_theDialogHasBothClausesAndNoDigitsOtherThanStudentCounts', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [IMPACT]: () => jsonResponse(200, impactOf({ fixedStudents: [ana, carla], makeupBookings: [], openRequests: [] })),
+    })
+    renderDeactivate()
+
+    await user.click(await screen.findByRole('button', { name: 'Desactivar turno' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(
+      '1 alumno queda sin turno fijo y 1 alumno con baja programada queda inactivo desde hoy; se cancelan las clases de este turno que no empezaron. No se puede volver a activar.',
+    )
+    expect(within(dialog).getByText(/queda sin turno fijo/).textContent?.replace(/\b1 alumno/g, '')).not.toMatch(/\d/)
+  })
+
+  it('DI191_onlyLeavingStudentsHaveNoStayingSectionOrClause', async () => {
+    const user = userEvent.setup()
+    stubApi({ [IMPACT]: () => jsonResponse(200, impactOf({ ...onlyDropIns, fixedStudents: [carla] })) })
+    renderDeactivate()
+
+    await screen.findByRole('region', { name: 'Alumnos con baja programada que quedan inactivos' })
+    expect(screen.queryByRole('region', { name: 'Alumnos fijos que quedan sin turno' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Desactivar turno' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(
+      '1 alumno con baja programada queda inactivo desde hoy; se cancelan las clases de este turno que no empezaron.',
+    )
+    expect(dialog).not.toHaveTextContent('sin turno fijo')
+  })
+
+  it('DI191_doneAssignsOnlyTheStayingStudentsAndNamesWhoLeft', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [IMPACT]: () => jsonResponse(200, impactOf({ fixedStudents: [ana, carla] })),
+      [DEACTIVATE]: () => jsonResponse(200, deactivated),
+      [SLOTS]: () => jsonResponse(200, []),
+    })
+    renderDeactivate()
+
+    await user.click(await screen.findByRole('button', { name: 'Desactivar turno' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, desactivar' }))
+
+    await screen.findByRole('heading', { name: /^Listo/ })
+    expect(screen.getByRole('link', { name: 'Asignar turno a Ana Gil' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Asignar turno a Carla Rey' })).not.toBeInTheDocument()
+    expect(screen.getByText('Se les aplicó la baja a Carla Rey.')).toBeInTheDocument()
+  })
+
+  it('DI191_doneWithOnlyLeavingStudentsHasNoAssignSection', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [IMPACT]: () => jsonResponse(200, impactOf({ ...onlyDropIns, fixedStudents: [carla] })),
+      [DEACTIVATE]: () => jsonResponse(200, deactivated),
+      [SLOTS]: () => jsonResponse(200, []),
+    })
+    renderDeactivate()
+
+    await user.click(await screen.findByRole('button', { name: 'Desactivar turno' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, desactivar' }))
+
+    await screen.findByRole('heading', { name: /^Listo/ })
+    expect(screen.queryByRole('heading', { name: 'Asignales otro turno' })).not.toBeInTheDocument()
+  })
+
+  it('DI191_aMissingDateBehavesAsTodayWithNoLeavingSection', async () => {
+    stubApi({ [IMPACT]: () => jsonResponse(200, impactOf()) })
+    renderDeactivate()
+
+    await screen.findByRole('region', { name: 'Alumnos fijos que quedan sin turno' })
+    expect(screen.queryByRole('region', { name: 'Alumnos con baja programada que quedan inactivos' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/solicitud de baja/)).not.toBeInTheDocument()
+  })
+
+  it('DI190_oneRequestIsNamedInTheReviewTheDialogAndDone', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [IMPACT]: () =>
+        jsonResponse(200, impactOf({ fixedStudents: [{ ...ana, pendingWithdrawalRequest: true }, beto], makeupBookings: [] })),
+      [DEACTIVATE]: () => jsonResponse(200, deactivated),
+      [SLOTS]: () => jsonResponse(200, []),
+    })
+    renderDeactivate()
+
+    expect(
+      await screen.findByText('La solicitud de baja de Ana Gil se cierra: sin turno fijo no la puede pedir.'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Desactivar turno' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(
+      'se cancelan las clases de este turno que no empezaron, se cierra la solicitud de baja de Ana Gil. No se puede volver a activar.',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, desactivar' }))
+
+    expect(await screen.findByText('Cerramos la solicitud de baja de Ana Gil.')).toBeInTheDocument()
+  })
+
+  it('DI190_twoRequestsUseThePluralWithNamesJoinedByY', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [IMPACT]: () =>
+        jsonResponse(
+          200,
+          impactOf({
+            fixedStudents: [
+              { ...ana, pendingWithdrawalRequest: true },
+              { ...beto, pendingWithdrawalRequest: true },
+            ],
+          }),
+        ),
+    })
+    renderDeactivate()
+
+    expect(
+      await screen.findByText(
+        'Las solicitudes de baja de Ana Gil y Beto Paz se cierran: sin turno fijo no las pueden pedir.',
+      ),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Desactivar turno' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'se cierran las solicitudes de baja de Ana Gil y Beto Paz.',
+    )
+  })
+
+  it('DI190_noRequestsMeansNoLine', async () => {
+    stubApi({ [IMPACT]: () => jsonResponse(200, impactOf()) })
+    renderDeactivate()
+
+    await screen.findByRole('region', { name: 'Alumnos fijos que quedan sin turno' })
+    expect(screen.queryByText(/solicitud(es)? de baja/)).not.toBeInTheDocument()
+  })
+
+  it('DI190_aLeavingStudentIsNeverInTheRequestLine', async () => {
+    stubApi({
+      [IMPACT]: () =>
+        jsonResponse(
+          200,
+          impactOf({
+            fixedStudents: [{ ...ana, pendingWithdrawalRequest: true }, { ...carla, pendingWithdrawalRequest: true }],
+          }),
+        ),
+    })
+    renderDeactivate()
+
+    expect(
+      await screen.findByText('La solicitud de baja de Ana Gil se cierra: sin turno fijo no la puede pedir.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/solicitudes de baja de .*Carla/)).not.toBeInTheDocument()
   })
 })

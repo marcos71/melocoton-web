@@ -16,7 +16,7 @@ const SLOTS = 'GET /api/v1/slots'
 const PUT_12 = 'PUT /api/v1/students/12/fixed-slot'
 const PUT_11 = 'PUT /api/v1/students/11/fixed-slot'
 
-function studentRoute(profile: { id: number }) {
+function studentRoute(profile: { id: number } & Record<string, unknown>) {
   return { [`GET /api/v1/students/${profile.id}`]: () => jsonResponse(200, profile) }
 }
 
@@ -247,6 +247,7 @@ describe('FixedSlotScreen: assign', () => {
   it.each([
     ['enrollment_type_mismatch', 'Solo un alumno mensual tiene turno fijo.'],
     ['student_inactive', 'El alumno está inactivo.'],
+    ['withdrawal_scheduled', 'Ya tiene la baja programada.'],
   ])('RF08_%sShowsItsTextAndRefreshesTheProfile', async (code, text) => {
     const fetchFn = stubApi({ ...routes, [PUT_12]: () => errorResponse(409, code, 'Mensaje de la API.') })
     renderSlot(12)
@@ -392,6 +393,29 @@ describe('FixedSlotScreen: states', () => {
       await screen.findByText('El alumno está inactivo: no se le asignan turnos ni clases.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('DI187_aScheduledWithdrawalGetsTheReasonInsteadOfTheForm', async () => {
+    stubApi(studentRoute({ ...luisProfile, withdrawalEffectiveDate: '2026-12-01' }))
+    renderSlot(12)
+
+    expect(
+      await screen.findByText(
+        'Tiene la baja programada para el 1 de dic de 2026: no se le asigna turno fijo.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('DI187_aScheduledWithdrawalWithAFixedSlotSaysItCannotChange', async () => {
+    stubApi(studentRoute({ ...luciaProfile, withdrawalEffectiveDate: '2026-12-01' }))
+    renderSlot(11)
+
+    expect(
+      await screen.findByText(
+        'Tiene la baja programada para el 1 de dic de 2026: no se le cambia el turno fijo.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('RF08_withoutSlotsItSaysSoAndOffersToGoToTurnos', async () => {
