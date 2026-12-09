@@ -177,6 +177,43 @@ describe('DeactivateSlotScreen', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
+  async function failDeactivation(failure: () => Promise<Response> | Response) {
+    const user = userEvent.setup()
+    const fetchFn = stubApi({
+      [IMPACT]: () => jsonResponse(200, impactOf()),
+      [DEACTIVATE]: failure,
+      [SLOTS]: () => jsonResponse(200, []),
+    })
+    renderDeactivate()
+    await screen.findByRole('region', { name: 'Alumnos fijos que quedan sin turno' })
+    await user.click(screen.getByRole('button', { name: 'Desactivar turno' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, desactivar' }))
+    return fetchFn
+  }
+
+  it('RF06_aCallThatNeverArrivedShowsTheConnectionTextNotAHalfDoneOne', async () => {
+    const fetchFn = await failDeactivation(() => Promise.reject(new TypeError('offline')))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No pudimos conectar. Revisá tu conexión e intentá de nuevo. No se guardó nada.')
+    expect(alert).not.toHaveTextContent('No pudimos terminar de desactivar el turno.')
+    expect(requestsTo(fetchFn, IMPACT)).toHaveLength(1)
+  })
+
+  it('RF06_aRejectedCallShowsTheApiMessage', async () => {
+    await failDeactivation(() => errorResponse(403, 'forbidden', 'No tenés permiso para esto.'))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Error: No tenés permiso para esto.')
+    expect(alert).not.toHaveTextContent('No pudimos terminar de desactivar el turno.')
+  })
+
+  it('RF06_aServerFailureStillSaysTheDeactivationMayBeHalfDone', async () => {
+    await failDeactivation(() => errorResponse(500, 'internal_error', 'x'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos terminar de desactivar el turno.')
+  })
+
   it('DI179_alreadyDeactivatedShowsMessage', async () => {
     stubApi({ [IMPACT]: () => errorResponse(409, 'status_conflict', 'x') })
     renderDeactivate()

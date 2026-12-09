@@ -113,6 +113,32 @@ describe('WithdrawStudentScreen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Error: No pudimos calcular a quién afecta')
   })
 
+  it('RF21_theImmediateNoticeIsNotShownWhileTheImpactLoads', async () => {
+    stubApi({ [PROFILE]: () => jsonResponse(200, luciaProfile), [IMPACT]: () => new Promise<Response>(() => {}) })
+    renderWithdraw()
+
+    await screen.findByText('Calculando a quién afecta…')
+    expect(screen.queryByText('La baja se aplica ahora.')).not.toBeInTheDocument()
+  })
+
+  it('RF21_theImmediateNoticeIsNotShownWhenTheImpactReadFails', async () => {
+    stubApi({
+      [PROFILE]: () => jsonResponse(200, luciaProfile),
+      [IMPACT]: () => errorResponse(500, 'internal_error', 'x'),
+    })
+    renderWithdraw()
+
+    await screen.findByRole('button', { name: 'Reintentar' })
+    expect(screen.queryByText('La baja se aplica ahora.')).not.toBeInTheDocument()
+  })
+
+  it('RF21_theImmediateNoticeIsShownOnceTheImpactHasNoEffectiveDate', async () => {
+    stubApi(baseRoutes(withdrawalImpact()))
+    renderWithdraw()
+
+    expect(await screen.findByText('La baja se aplica ahora.')).toBeInTheDocument()
+  })
+
   it('RF21_pendingRequestIsMentioned', async () => {
     stubApi(baseRoutes(busyImpact({ pendingWithdrawalRequestId: 4 })))
     renderWithdraw()

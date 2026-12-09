@@ -64,6 +64,92 @@ function emptyLessonsText(student: StudentProfile): string {
     : 'No tiene clases próximas. Asignale un turno fijo para generarlas.'
 }
 
+type FixedSlotBlock =
+  | { kind: 'inactive' }
+  | { kind: 'scheduled'; date: string }
+  | { kind: 'debt' }
+  | { kind: 'noSlots' }
+  | { kind: 'available' }
+
+/** What the fixed-slot action shows. Order: inactive, scheduled withdrawal (DI-187), debt (DI-175), no slots. */
+function fixedSlotBlock({
+  active,
+  scheduledDate,
+  debt,
+  noSlotsInWorkshop,
+}: {
+  active: boolean
+  scheduledDate: string | null
+  debt: string[]
+  noSlotsInWorkshop: boolean
+}): FixedSlotBlock {
+  if (!active) return { kind: 'inactive' }
+  if (scheduledDate) return { kind: 'scheduled', date: scheduledDate }
+  if (debt.length > 0) return { kind: 'debt' }
+  if (noSlotsInWorkshop) return { kind: 'noSlots' }
+  return { kind: 'available' }
+}
+
+/** The "change" (has a fixed slot) or "assign" action, or the reason it is not offered. */
+function FixedSlotAction({
+  assigning,
+  block,
+  debt,
+  studentId,
+  childState,
+}: {
+  assigning: boolean
+  block: FixedSlotBlock
+  debt: string[]
+  studentId: number
+  childState: StudentNavState
+}) {
+  const label = assigning ? 'Asignar turno fijo' : 'Cambiar turno fijo'
+  switch (block.kind) {
+    case 'inactive':
+      return <DisabledReason primary={assigning} label={label} reason={INACTIVE_REASON} />
+    case 'scheduled':
+      return (
+        <DisabledReason
+          primary={assigning}
+          label={label}
+          reason={scheduledReason(
+            block.date,
+            assigning ? 'no se le asigna turno fijo' : 'no se le cambia el turno fijo',
+          )}
+        />
+      )
+    case 'debt':
+      return (
+        <DebtBlocked
+          primary={assigning}
+          label={label}
+          months={debt}
+          doing="asignarle turno fijo"
+          studentId={studentId}
+        />
+      )
+    case 'noSlots':
+      return (
+        <DisabledReason primary label={label} reason="Todavía no hay turnos. Crealos en Turnos.">
+          <Link className={screenStyles.secondaryButton} to="/slots">
+            Ir a Turnos
+          </Link>
+        </DisabledReason>
+      )
+    case 'available':
+      return (
+        <Link
+          className={assigning ? screenStyles.button : screenStyles.secondaryButton}
+          to={`/students/${studentId}/fixed-slot`}
+          state={childState}
+        >
+          {label}
+        </Link>
+      )
+  }
+}
+
 /** DI-175: an action blocked by debt from a closed monthly span, with the way to pay it. */
 function DebtBlocked({
   label,
@@ -274,77 +360,26 @@ function Profile({ student }: { student: StudentProfile }) {
               {student.fixedSlot ? (
                 <>
                   <p className={styles.plain}>{formatSlot(student.fixedSlot)}</p>
-                  {!student.active && (
-                    <DisabledReason label="Cambiar turno fijo" reason={INACTIVE_REASON} />
-                  )}
-                  {scheduledDate && (
-                    <DisabledReason
-                      label="Cambiar turno fijo"
-                      reason={scheduledReason(scheduledDate, 'no se le cambia el turno fijo')}
-                    />
-                  )}
-                  {student.active && !scheduledDate && debt.length > 0 && (
-                    <DebtBlocked
-                      label="Cambiar turno fijo"
-                      months={debt}
-                      doing="asignarle turno fijo"
-                      studentId={student.id}
-                    />
-                  )}
-                  {student.active && !scheduledDate && debt.length === 0 && (
-                    <Link
-                      className={screenStyles.secondaryButton}
-                      to={`/students/${student.id}/fixed-slot`}
-                      state={childState}
-                    >
-                      Cambiar turno fijo
-                    </Link>
-                  )}
+                  <FixedSlotAction
+                    assigning={false}
+                    block={fixedSlotBlock({ active: student.active, scheduledDate, debt, noSlotsInWorkshop: false })}
+                    debt={debt}
+                    studentId={student.id}
+                    childState={childState}
+                  />
                 </>
               ) : (
                 <>
                   <p className={styles.plain}>
                     <strong>Todavía no tiene turno fijo.</strong>
                   </p>
-                  {!student.active && (
-                    <DisabledReason primary label="Asignar turno fijo" reason={INACTIVE_REASON} />
-                  )}
-                  {scheduledDate && (
-                    <DisabledReason
-                      primary
-                      label="Asignar turno fijo"
-                      reason={scheduledReason(scheduledDate, 'no se le asigna turno fijo')}
-                    />
-                  )}
-                  {student.active && !scheduledDate && debt.length > 0 && (
-                    <DebtBlocked
-                      primary
-                      label="Asignar turno fijo"
-                      months={debt}
-                      doing="asignarle turno fijo"
-                      studentId={student.id}
-                    />
-                  )}
-                  {student.active && !scheduledDate && debt.length === 0 && noSlotsInWorkshop && (
-                    <DisabledReason
-                      primary
-                      label="Asignar turno fijo"
-                      reason="Todavía no hay turnos. Crealos en Turnos."
-                    >
-                      <Link className={screenStyles.secondaryButton} to="/slots">
-                        Ir a Turnos
-                      </Link>
-                    </DisabledReason>
-                  )}
-                  {student.active && !scheduledDate && debt.length === 0 && !noSlotsInWorkshop && (
-                    <Link
-                      className={screenStyles.button}
-                      to={`/students/${student.id}/fixed-slot`}
-                      state={childState}
-                    >
-                      Asignar turno fijo
-                    </Link>
-                  )}
+                  <FixedSlotAction
+                    assigning
+                    block={fixedSlotBlock({ active: student.active, scheduledDate, debt, noSlotsInWorkshop })}
+                    debt={debt}
+                    studentId={student.id}
+                    childState={childState}
+                  />
                 </>
               )}
             </section>

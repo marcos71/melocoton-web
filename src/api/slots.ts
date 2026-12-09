@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { apiClient, type ApiClient } from './client'
-import { ApiError, callApi, neverArrived } from './errors'
+import { ApiError, callApi, neverArrived, retryRead } from './errors'
 import { lessonsQueryKey } from './lessons'
 import type { components } from './schema'
 import { pendingItemsQueryKey } from './pendingItems'
@@ -140,8 +140,7 @@ export function useSlotDeactivationImpactQuery(id: number) {
     queryKey: slotDeactivationImpactKey(id),
     queryFn: () => getSlotDeactivationImpact(id),
     enabled: Number.isInteger(id) && id > 0,
-    retry: (count, error) =>
-      !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < RETRIES,
+    retry: retryRead,
   })
 }
 

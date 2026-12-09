@@ -10,6 +10,7 @@ import {
   useChangeEnrollmentType,
   useEnrollmentChangeImpactQuery,
   useReactivateStudent,
+  useStudentQuery,
 } from './students'
 import {
   reasonBody,
@@ -202,6 +203,30 @@ describe('withdrawals api: scheduled withdrawal (DI-187)', () => {
     expect(queryClient.getQueryState(studentsListKey)?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(pendingItemsQueryKey)?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(calendarKey(11, '2026-11'))?.isInvalidated).toBe(true)
+  })
+
+  it('RF21_withdrawingDoesNotReadTheWrittenProfileAgainButRefreshesTheRest', async () => {
+    const fetchFn = stubApi({
+      'GET /api/v1/students/11': () => jsonResponse(200, { ...profile, active: true }),
+      'POST /api/v1/students/11/withdraw': () => jsonResponse(200, { student: profile, cancelled }),
+    })
+    const { queryClient, wrapper } = setup()
+    queryClient.setQueryData(studentsListKey, [])
+    queryClient.setQueryData(pendingItemsQueryKey, { total: 0 })
+    const { result } = renderHook(
+      () => ({ student: useStudentQuery(11), withdraw: useWithdrawStudent(11) }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.student.isSuccess).toBe(true))
+    expect(requestsTo(fetchFn, 'GET /api/v1/students/11')).toHaveLength(1)
+
+    await act(() => result.current.withdraw.mutateAsync(undefined))
+
+    expect(requestsTo(fetchFn, 'GET /api/v1/students/11')).toHaveLength(1)
+    expect(queryClient.getQueryData(studentDetailKey(11))).toEqual(profile)
+    expect(queryClient.getQueryState(studentDetailKey(11))?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(studentsListKey)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(pendingItemsQueryKey)?.isInvalidated).toBe(true)
   })
 
   it('RF21_aFailedCancelRefreshesTheProfile', async () => {

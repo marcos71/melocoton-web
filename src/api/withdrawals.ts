@@ -153,7 +153,7 @@ export function useWithdrawStudent(studentId: number) {
     (reason: string | undefined) => withdrawStudent(studentId, reason),
     (queryClient, result) => {
       queryClient.setQueryData(studentDetailKey(studentId), result.student)
-      void refreshAfterStudentChange(queryClient, studentId)
+      void refreshAfterStudentChange(queryClient, studentId, { detailWritten: true })
     },
     (queryClient) => {
       void queryClient.invalidateQueries({ queryKey: withdrawalImpactKey(studentId) })
@@ -167,7 +167,7 @@ export function useCancelScheduledWithdrawal(studentId: number) {
     () => cancelScheduledWithdrawal(studentId),
     (queryClient, profile) => {
       queryClient.setQueryData(studentDetailKey(studentId), profile)
-      void refreshAfterStudentChange(queryClient, studentId)
+      void refreshAfterStudentChange(queryClient, studentId, { detailWritten: true })
     },
     (queryClient) => {
       void queryClient.invalidateQueries({ queryKey: withdrawalImpactKey(studentId) })

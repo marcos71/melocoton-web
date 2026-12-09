@@ -194,7 +194,7 @@ function WithdrawForm({
         <Notice kind="info" text="Pidió la baja: al darlo de baja, su solicitud queda aplicada." />
       )}
       {impact.data && <WithdrawalImpactSummary impact={impact.data} />}
-      {!impact.data?.effectiveDate && <Notice kind="info" text="La baja se aplica ahora." />}
+      {impact.data && !impact.data.effectiveDate && <Notice kind="info" text="La baja se aplica ahora." />}
 
       <form
         className={screenStyles.form}

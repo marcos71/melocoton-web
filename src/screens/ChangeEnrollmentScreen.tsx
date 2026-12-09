@@ -17,12 +17,13 @@ import { ExplainerCard } from '../components/ExplainerCard'
 import { Notice } from '../components/Notice'
 import { QueryError } from '../components/QueryError'
 import { useBackTarget } from '../layout/backTarget'
+import { confirmText, needsConfirm } from '../lib/enrollment'
 import { formatLessonDate, formatSlot } from '../lib/format'
 import { listFromState, type StudentNavState } from '../lib/navState'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import { useOnline } from '../lib/useOnline'
 import { useRouteId } from '../lib/useRouteId'
-import { joinSpanish, scheduledReason } from '../lib/withdrawals'
+import { scheduledReason } from '../lib/withdrawals'
 import { workshopToday } from '../lib/workshopTime'
 import screenStyles from './Screen.module.css'
 import { StudentGate } from './StudentGate'
@@ -42,39 +43,10 @@ const TARGETS: Record<EnrollmentType, Target> = {
 
 const INACTIVE_TEXT = 'El alumno está inactivo: no se le cambia la modalidad.'
 
-function dropInClassesText(count: number): string {
-  return count === 1 ? '1 clase suelta' : `${count} clases sueltas`
-}
-
 /** "17/11/2026", for the day a monthly span starts. */
 function numericDate(date: string): string {
   const [year = '', month = '', day = ''] = date.split('-')
   return `${day}/${month}/${year}`
-}
-
-/** Whether the change cancels something, so the teacher confirms first. */
-function needsConfirm(impact: EnrollmentChangeImpact): boolean {
-  if (impact.to === 'MONTHLY') return impact.dropInBookings.length > 0
-  return (
-    Boolean(impact.fixedSlot) ||
-    impact.makeupBookings.length > 0 ||
-    Boolean(impact.openMakeupRequest) ||
-    impact.pendingWithdrawalRequest
-  )
-}
-
-function confirmText(impact: EnrollmentChangeImpact): string {
-  const parts: string[] = []
-  if (impact.to === 'MONTHLY') {
-    parts.push(`se cancelan ${dropInClassesText(impact.dropInBookings.length)}`)
-  } else {
-    if (impact.fixedSlot) parts.push('se libera su turno fijo')
-    if (impact.fixedSlot || impact.makeupBookings.length > 0) parts.push('se cancelan sus próximas clases')
-    if (impact.openMakeupRequest) parts.push('se cancela su solicitud de recuperación')
-    if (impact.pendingWithdrawalRequest) parts.push('se cierra su solicitud de baja')
-  }
-  const text = joinSpanish(parts)
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
 }
 
 /** RF-05, D-26, DI-171, DI-178: the lead teacher moves a student to the other enrollment type. */

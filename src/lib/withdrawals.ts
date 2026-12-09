@@ -24,16 +24,21 @@ export function scheduledReason(date: string, what: string): string {
   return `Tiene la baja programada para el ${formatDate(date)}: ${what}.`
 }
 
+/** The phrases of the sentences that say what a withdrawal or an enrollment change cancels. */
+export const FIXED_SLOT_RELEASED = 'se libera su turno fijo'
+export const UPCOMING_LESSONS_CANCELLED = 'se cancelan sus próximas clases'
+export const MAKEUP_REQUEST_CANCELLED = 'se cancela su solicitud de recuperación'
+
 /** What the withdrawal cancels, as the parts of a sentence (the same for immediate and scheduled). */
 function consequenceParts(impact: WithdrawalImpact): string[] {
   const hasRequest = impact.openMakeupRequest !== undefined && impact.openMakeupRequest !== null
   const hasFixedSlot = Boolean(impact.fixedSlot)
   const parts: string[] = []
-  if (hasFixedSlot) parts.push('se libera su turno fijo')
+  if (hasFixedSlot) parts.push(FIXED_SLOT_RELEASED)
   if (hasFixedSlot || impact.dropInBookings.length > 0 || impact.makeupBookings.length > 0) {
-    parts.push('se cancelan sus próximas clases')
+    parts.push(UPCOMING_LESSONS_CANCELLED)
   }
-  if (hasRequest) parts.push('se cancela su solicitud de recuperación')
+  if (hasRequest) parts.push(MAKEUP_REQUEST_CANCELLED)
   return parts
 }
 

@@ -215,7 +215,7 @@ function useStudentAction<Result>(
     networkMode: 'always',
     onSuccess: (result) => {
       queryClient.setQueryData(studentDetailKey(id), profileOf(result))
-      void refreshAfterStudentChange(queryClient, id)
+      void refreshAfterStudentChange(queryClient, id, { detailWritten: true })
     },
     onError: (error) => {
       // An API error or a timeout mean the student and the impact on screen may be old.
