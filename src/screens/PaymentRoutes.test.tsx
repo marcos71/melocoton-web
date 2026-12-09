@@ -57,13 +57,14 @@ describe('payment routes', () => {
     async (path) => {
       const fetchFn = stubApi({
         'GET /api/v1/students/me/makeup-requests': () => jsonResponse(200, []),
+        'GET /api/v1/students/me/withdrawal-requests': () => jsonResponse(200, { canRequest: false, items: [] }),
       })
       renderApp({ role: 'STUDENT', path })
 
       expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
       expect(screen.getByTestId('location')).toHaveTextContent('/home')
       // Only what Inicio itself reads: the payment screens were never opened.
-      expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/makeup-requests'])
+      expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/makeup-requests', 'GET /api/v1/students/me/withdrawal-requests'])
     },
   )
 })

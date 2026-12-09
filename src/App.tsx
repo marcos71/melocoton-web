@@ -5,6 +5,7 @@ import { useSession } from './auth/session'
 import {
   ADMIN_PATHS,
   CALENDAR_PATHS,
+  HOME_PATHS,
   MAKEUP_REQUEST_PATHS,
   PAYMENT_PATHS,
   PIECE_PATHS,
@@ -12,6 +13,7 @@ import {
   STUDENT_PATHS,
   TEACHER_PATHS,
   TEACHER_PIECE_PATHS,
+  WITHDRAWAL_REQUEST_PATHS,
   homePath,
 } from './layout/access'
 import { AppLayout } from './layout/AppLayout'
@@ -24,6 +26,7 @@ import { CounterProposeScreen } from './screens/CounterProposeScreen'
 import { ComingSoonScreen } from './screens/ComingSoonScreen'
 import { ForgotPasswordScreen } from './screens/ForgotPasswordScreen'
 import { HealthScreen } from './screens/HealthScreen'
+import { DeactivateSlotScreen } from './screens/DeactivateSlotScreen'
 import { DropInBookingScreen } from './screens/DropInBookingScreen'
 import { EditMyPieceScreen } from './screens/EditMyPieceScreen'
 import { EditPieceScreen } from './screens/EditPieceScreen'
@@ -45,6 +48,7 @@ import { PaymentsScreen } from './screens/PaymentsScreen'
 import { PendingScreen } from './screens/PendingScreen'
 import { PieceScreen } from './screens/PieceScreen'
 import { PiecesScreen } from './screens/PiecesScreen'
+import { RequestWithdrawalScreen } from './screens/RequestWithdrawalScreen'
 import { RecordPaymentScreen } from './screens/RecordPaymentScreen'
 import { RejectMakeupRequestScreen } from './screens/RejectMakeupRequestScreen'
 import { RequestMakeupScreen } from './screens/RequestMakeupScreen'
@@ -56,7 +60,11 @@ import { StudentProfileScreen } from './screens/StudentProfileScreen'
 import { StudentRequestMakeupScreen } from './screens/StudentRequestMakeupScreen'
 import { StudentsScreen } from './screens/StudentsScreen'
 import { TodayScreen } from './screens/TodayScreen'
+import { ChangeEnrollmentScreen } from './screens/ChangeEnrollmentScreen'
+import { ReactivateStudentScreen } from './screens/ReactivateStudentScreen'
+import { WithdrawStudentScreen } from './screens/WithdrawStudentScreen'
 import { VoidPieceScreen } from './screens/VoidPieceScreen'
+import { WithdrawalRequestScreen } from './screens/WithdrawalRequestScreen'
 
 /** Screens of the lead teacher's settings (RF-02: no other role gets these routes). */
 const ADMIN_SCREENS: Record<(typeof ADMIN_PATHS)[number], ReactElement> = {
@@ -76,12 +84,16 @@ const STUDENT_SCREENS: Partial<Record<(typeof STUDENT_PATHS)[number], ReactEleme
   '/students/:id/drop-in/new': <DropInBookingScreen />,
   '/students/:id/calendar': <StudentCalendarScreen />,
   '/students/:id/makeup': <StudentRequestMakeupScreen />,
+  '/students/:id/withdraw': <WithdrawStudentScreen />,
+  '/students/:id/reactivate': <ReactivateStudentScreen />,
+  '/students/:id/enrollment': <ChangeEnrollmentScreen />,
 }
 
 /** Screens of the Turnos tab beyond the list (DI-62): the lead teacher only. */
 const SLOT_SCREENS: Record<(typeof SLOT_PATHS)[number], ReactElement> = {
   '/slots/new': <NewSlotScreen />,
   '/slots/:id/edit': <EditSlotScreen />,
+  '/slots/:id/deactivate': <DeactivateSlotScreen />,
 }
 
 /** Screens of the Pagos tab beyond the list (DI-129, DI-130): the lead teacher only. */
@@ -115,11 +127,21 @@ const CALENDAR_SCREENS: Record<(typeof CALENDAR_PATHS)[number], ReactElement> = 
   '/calendar/makeup': <RequestMakeupScreen />,
 }
 
+/** The student asks for the withdrawal from Inicio (CU-10). */
+const HOME_SCREENS: Record<(typeof HOME_PATHS)[number], ReactElement> = {
+  '/home/withdrawal': <RequestWithdrawalScreen />,
+}
+
 /** The lead teacher resolves the requests listed in Pendientes (RF-16, RF-57). */
 const MAKEUP_REQUEST_SCREENS: Record<(typeof MAKEUP_REQUEST_PATHS)[number], ReactElement> = {
   '/pending/makeup-requests/:id': <MakeupRequestScreen />,
   '/pending/makeup-requests/:id/reject': <RejectMakeupRequestScreen />,
   '/pending/makeup-requests/:id/counter-propose': <CounterProposeScreen />,
+}
+
+/** The lead teacher resolves the withdrawal requests listed in Pendientes (RF-21). */
+const WITHDRAWAL_REQUEST_SCREENS: Record<(typeof WITHDRAWAL_REQUEST_PATHS)[number], ReactElement> = {
+  '/pending/withdrawal-requests/:id': <WithdrawalRequestScreen />,
 }
 
 /** The Piezas tab is one path with a screen per role. */
@@ -216,6 +238,12 @@ function RoleRoutes() {
           MAKEUP_REQUEST_PATHS.map((path) => (
             <Route key={path} path={path} element={MAKEUP_REQUEST_SCREENS[path]} />
           ))}
+        {user.role === 'LEAD_TEACHER' &&
+          WITHDRAWAL_REQUEST_PATHS.map((path) => (
+            <Route key={path} path={path} element={WITHDRAWAL_REQUEST_SCREENS[path]} />
+          ))}
+        {user.role === 'STUDENT' &&
+          HOME_PATHS.map((path) => <Route key={path} path={path} element={HOME_SCREENS[path]} />)}
         {user.role === 'STUDENT' &&
           CALENDAR_PATHS.map((path) => (
             <Route key={path} path={path} element={CALENDAR_SCREENS[path]} />

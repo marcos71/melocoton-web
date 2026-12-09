@@ -129,10 +129,11 @@ describe('NewMyPieceScreen', () => {
     expect(screen.getByLabelText('Nombre')).toHaveValue('Bowl 1')
   })
 
-  it('RF24_cancelGoesBackToMyPieces', async () => {
+  it('RF24_thereIsNoCancelAndBackGoesToMyPieces', async () => {
     stubApi(STUBS)
     renderNew()
 
-    expect(await screen.findByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/pieces')
+    expect(await screen.findByRole('link', { name: 'Volver a Mis piezas' })).toHaveAttribute('href', '/pieces')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
   })
 })

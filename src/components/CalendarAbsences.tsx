@@ -27,7 +27,7 @@ type CalendarAbsencesProps = {
   voice: Voice
   payment: PaymentSituation | null
   hasOpenRequest: boolean
-  /** A reason that stops every request, such as an inactive student. */
+  /** A reason that stops every request, such as an inactive student: shown once, with no per-row control. */
   blockedReason?: string
   online: boolean
   now: Date
@@ -53,10 +53,9 @@ const NO_LINKS = { payments: '', requests: '' }
 /** The first reason this absence cannot be requested now, checked in the order of CU-07. */
 function absenceBlockReason(
   candidate: MakeupCandidate,
-  { voice, payment, hasOpenRequest, blockedReason, online, now }: Omit<CalendarAbsencesProps, 'who' | 'requestPath'>,
+  { voice, payment, hasOpenRequest, online, now }: Omit<CalendarAbsencesProps, 'who' | 'requestPath' | 'blockedReason'>,
 ): string | null {
   return (
-    blockedReason ??
     requestBlock(
       {
         standing: payment?.standing ?? null,
@@ -74,7 +73,7 @@ function absenceBlockReason(
 
 /** DI-48: the absences that can still be recovered, above the month. Hidden when there are none. */
 export function CalendarAbsences(props: CalendarAbsencesProps) {
-  const { who, voice, requestPath } = props
+  const { who, voice, requestPath, blockedReason } = props
   const candidates = useMakeupCandidatesQuery(who)
   const texts = TEXTS[voice]
 
@@ -85,6 +84,7 @@ export function CalendarAbsences(props: CalendarAbsencesProps) {
       <h2 id="absences-title" className={styles.sectionTitle}>
         Ausencias a recuperar
       </h2>
+      {blockedReason && <p>{blockedReason}</p>}
       {candidates.isPending && <p role="status">{texts.loading}</p>}
       {candidates.isError && (
         <QueryError
@@ -97,7 +97,7 @@ export function CalendarAbsences(props: CalendarAbsencesProps) {
       {candidates.isSuccess && (
         <ul className={styles.list}>
           {candidates.data.map((candidate) => {
-            const reason = absenceBlockReason(candidate, props)
+            const reason = blockedReason ? null : absenceBlockReason(candidate, props)
             return (
               <li key={candidate.bookingId} className={styles.card}>
                 <div className={styles.cardTop}>
@@ -105,7 +105,7 @@ export function CalendarAbsences(props: CalendarAbsencesProps) {
                   <StatusBadge>{attendanceLabel('ABSENT_RECOVERABLE')}</StatusBadge>
                 </div>
                 <p className={styles.muted}>{texts.deadline(formatNumericDate(candidate.requestDeadline))}</p>
-                {reason === null ? (
+                {blockedReason ? null : reason === null ? (
                   <Link
                     className={`${screenStyles.secondaryButton} ${styles.cardAction}`}
                     to={requestPath(candidate.bookingId)}

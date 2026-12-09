@@ -129,7 +129,7 @@ describe('RecordPaymentScreen: the form', () => {
     expect(screen.getByLabelText('Fecha de pago')).toHaveValue('2026-11-20')
     expect(screen.getByLabelText('Fecha de pago')).toHaveAttribute('max', '2026-11-20')
     expect(screen.getByRole('radio', { name: 'Efectivo' })).toBeChecked()
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/payments')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
   })
 
   it('RF34_theOldestOwedMonthIsTheDefaultAndOffersTheCurrentOne', async () => {
@@ -681,18 +681,17 @@ describe('RecordPaymentScreen: back target (DI-134)', () => {
     expect(await screen.findByRole('link', { name: 'Volver a Pagos' })).toHaveAttribute('href', '/payments')
   })
 
-  it('DI134_openedFromAFichaTheBackButtonAndCancelGoBackToIt', async () => {
+  it('DI134_openedFromAFichaTheBackButtonGoesBackToIt', async () => {
     stubPayments()
     renderNew('/payments/new?student=11', { from: '/students/11' })
 
     expect(await screen.findByRole('link', { name: 'Volver a Ficha de Lucía Pérez' })).toHaveAttribute('href', '/students/11')
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/students/11')
   })
 
   it('DI134_aFromThatIsNotAFichaIsIgnored', async () => {
     stubPayments()
     renderNew('/payments/new', { from: 'https://example.com' })
 
-    expect(await screen.findByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/payments')
+    expect(await screen.findByRole('link', { name: 'Volver a Pagos' })).toHaveAttribute('href', '/payments')
   })
 })

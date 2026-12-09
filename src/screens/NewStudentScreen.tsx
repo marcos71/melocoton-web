@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { actionErrorText } from '../api/actionErrors'
 import { ApiError } from '../api/errors'
-import { useCreateStudent } from '../api/students'
+import { emailOwnerFrom, useCreateStudent, type EmailAlreadyUsedDetails } from '../api/students'
 import { RadioCardGroup } from '../components/RadioCardGroup'
 import { TextField } from '../components/TextField'
 import { useBackTarget } from '../layout/backTarget'
@@ -57,6 +57,8 @@ export function NewStudentScreen() {
   const create = useCreateStudent()
   const headingRef = useHeadingFocus()
   const [apiError, setApiError] = useState<string | null>(null)
+  /** DI-59: the student who already has the email, to open their ficha. */
+  const [emailOwner, setEmailOwner] = useState<EmailAlreadyUsedDetails | null>(null)
   const [today] = useState(() => workshopToday(new Date()))
   const range = useMemo(() => monthlyStartRange(today), [today])
   const schema = useMemo(() => buildSchema(range), [range])
@@ -74,6 +76,7 @@ export function NewStudentScreen() {
 
   async function onSubmit(values: NewStudentValues) {
     setApiError(null)
+    setEmailOwner(null)
     const isMonthly = values.enrollmentType === 'MONTHLY'
     try {
       const student = await create.mutateAsync({
@@ -93,6 +96,7 @@ export function NewStudentScreen() {
     } catch (error) {
       if (error instanceof ApiError && error.code === 'email_already_used') {
         setError('email', { type: 'server', message: error.message }, { shouldFocus: true })
+        setEmailOwner(emailOwnerFrom(error))
       } else if (error instanceof ApiError && error.code === 'invalid_monthly_start_date' && isMonthly) {
         setError('monthlyStartDate', { type: 'server', message: error.message }, { shouldFocus: true })
       } else {
@@ -127,6 +131,11 @@ export function NewStudentScreen() {
           error={errors.email?.message}
           {...register('email')}
         />
+        {emailOwner && (
+          <Link className={styles.secondaryButton} to={`/students/${emailOwner.studentId}`}>
+            Abrir la ficha de {emailOwner.studentName}
+          </Link>
+        )}
         <TextField
           label="Teléfono"
           type="tel"
@@ -172,9 +181,6 @@ export function NewStudentScreen() {
           <button type="submit" className={styles.button} disabled={isSubmitting}>
             {isSubmitting ? 'Creando…' : 'Crear y enviar invitación'}
           </button>
-          <Link className={styles.secondaryButton} to="/students">
-            Cancelar
-          </Link>
         </div>
       </form>
     </section>

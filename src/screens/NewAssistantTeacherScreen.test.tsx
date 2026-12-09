@@ -104,11 +104,12 @@ describe('NewAssistantTeacherScreen', () => {
     expect(requestsTo(fetchFn, CREATE)).toHaveLength(1)
   })
 
-  it('RF53_cancelGoesBackToTheList', async () => {
+  it('RF53_backGoesToTheListAndThereIsNoCancel', async () => {
     stubApi({ 'GET /api/v1/assistant-teachers': () => jsonResponse(200, []) })
     renderApp({ role: 'LEAD_TEACHER', path: '/admin/assistant-teachers/new' })
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Cancelar' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Volver a Docentes' }))
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
 
     expect(await screen.findByRole('heading', { name: 'Docentes secundarios' })).toBeInTheDocument()
   })

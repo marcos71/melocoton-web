@@ -1,5 +1,6 @@
 import {
   byLessonTime,
+  closedSpanDebt,
   conceptLabel,
   formatAmount,
   formatMonthList,
@@ -13,6 +14,27 @@ import {
   recentPeriods,
   standingLabel,
 } from './payments'
+
+describe('closedSpanDebt', () => {
+  const dropIn = { active: true, enrollmentType: 'DROP_IN', monthlyStartDate: null } as const
+  const monthly = { active: true, enrollmentType: 'MONTHLY', monthlyStartDate: '2026-11-02' } as const
+
+  it('DI175_dropInDebtIsAllFromClosedSpans', () => {
+    expect(closedSpanDebt({ ...dropIn, owedMonths: ['2026-09', '2026-10'] })).toEqual(['2026-09', '2026-10'])
+  })
+
+  it('DI175_monthlyDebtBeforeStartIsFromClosedSpans', () => {
+    expect(closedSpanDebt({ ...monthly, owedMonths: ['2026-09', '2026-10', '2026-11'] })).toEqual([
+      '2026-09',
+      '2026-10',
+    ])
+  })
+
+  it('DI175_currentSpanDebtIsNotBlocking', () => {
+    expect(closedSpanDebt({ ...monthly, owedMonths: ['2026-11', '2026-12'] })).toEqual([])
+    expect(closedSpanDebt({ ...monthly, active: false, owedMonths: ['2026-09'] })).toEqual([])
+  })
+})
 
 describe('payments', () => {
   it('RF34_formatsAMonthInTwoForms', () => {

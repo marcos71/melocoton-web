@@ -16,7 +16,7 @@ const SLOTS = 'GET /api/v1/slots'
 const PUT_12 = 'PUT /api/v1/students/12/fixed-slot'
 const PUT_11 = 'PUT /api/v1/students/11/fixed-slot'
 
-function studentRoute(profile: { id: number }) {
+function studentRoute(profile: { id: number } & Record<string, unknown>) {
   return { [`GET /api/v1/students/${profile.id}`]: () => jsonResponse(200, profile) }
 }
 
@@ -61,7 +61,7 @@ describe('FixedSlotScreen: assign', () => {
     const action = screen.getByRole('button', { name: 'Asignar turno fijo' })
     expect(action).toHaveAttribute('aria-disabled', 'true')
     expect(action).toHaveAccessibleDescription('Elegí un turno.')
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/students/12')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a Ficha' })).toHaveAttribute('href', '/students/12')
     expect(requestsTo(fetchFn, PUT_12)).toHaveLength(0)
   })
@@ -168,6 +168,32 @@ describe('FixedSlotScreen: assign', () => {
     expect(within(notice).getByRole('button', { name: 'Cerrar aviso' })).toBeInTheDocument()
   })
 
+  it('DI175_assignFixedSlotInArrearsShowsMessageAndPayLink', async () => {
+    stubApi({
+      ...routes,
+      [PUT_12]: () =>
+        jsonResponse(409, {
+          error: {
+            code: 'in_arrears',
+            message: 'El alumno adeuda septiembre 2026 de cuando era mensual: registrá ese pago.',
+            details: { owedMonths: ['2026-09'] },
+          },
+        }),
+    })
+    renderSlot(12)
+    await chooseThursday()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Asignar turno fijo' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Error: El alumno adeuda septiembre 2026 de cuando era mensual: registrá ese pago.',
+    )
+    expect(screen.getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=12',
+    )
+  })
+
   it('RF08_slot_inactiveClearsTheChoiceRefreshesTheSlotsAndShowsItsText', async () => {
     const fetchFn = stubApi({ ...routes, [PUT_12]: () => errorResponse(409, 'slot_inactive', 'x') })
     renderSlot(12)
@@ -221,6 +247,7 @@ describe('FixedSlotScreen: assign', () => {
   it.each([
     ['enrollment_type_mismatch', 'Solo un alumno mensual tiene turno fijo.'],
     ['student_inactive', 'El alumno está inactivo.'],
+    ['withdrawal_scheduled', 'Ya tiene la baja programada.'],
   ])('RF08_%sShowsItsTextAndRefreshesTheProfile', async (code, text) => {
     const fetchFn = stubApi({ ...routes, [PUT_12]: () => errorResponse(409, code, 'Mensaje de la API.') })
     renderSlot(12)
@@ -338,7 +365,7 @@ describe('FixedSlotScreen: change', () => {
   it('RF08_theListOfTheProfileIsKeptWhenGoingBack', async () => {
     stubApi(routes)
     renderSlot(11, { state: { from: '/students?q=lu' } })
-    await userEvent.click(await screen.findByRole('link', { name: 'Cancelar' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Volver a Ficha' }))
 
     await screen.findByRole('heading', { name: 'Lucía Pérez' })
     expect(screen.getByRole('link', { name: 'Volver a Alumnos' })).toHaveAttribute(
@@ -366,6 +393,29 @@ describe('FixedSlotScreen: states', () => {
       await screen.findByText('El alumno está inactivo: no se le asignan turnos ni clases.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('DI187_aScheduledWithdrawalGetsTheReasonInsteadOfTheForm', async () => {
+    stubApi(studentRoute({ ...luisProfile, withdrawalEffectiveDate: '2026-12-01' }))
+    renderSlot(12)
+
+    expect(
+      await screen.findByText(
+        'Tiene la baja programada para el 1 de dic de 2026: no se le asigna turno fijo.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('DI187_aScheduledWithdrawalWithAFixedSlotSaysItCannotChange', async () => {
+    stubApi(studentRoute({ ...luciaProfile, withdrawalEffectiveDate: '2026-12-01' }))
+    renderSlot(11)
+
+    expect(
+      await screen.findByText(
+        'Tiene la baja programada para el 1 de dic de 2026: no se le cambia el turno fijo.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('RF08_withoutSlotsItSaysSoAndOffersToGoToTurnos', async () => {

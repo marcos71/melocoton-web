@@ -259,7 +259,7 @@ describe('PaymentsScreen: Quién adeuda view', () => {
     expect(query(requestsTo(fetchFn, STANDINGS)[0], 'standing')).toBe('IN_ARREARS')
     expect(screen.getByRole('button', { name: 'Adeudan' })).toHaveAttribute('aria-pressed', 'true')
     expect(
-      screen.getByText('Solo alumnos mensuales activos. Los de clase suelta no tienen Al día / Adeuda.'),
+      screen.getByText('Alumnos activos con cuota. Los de clase suelta figuran solo si deben meses de cuando eran mensuales.'),
     ).toBeInTheDocument()
     expect(screen.getByText('1 alumno')).toBeInTheDocument()
   })
@@ -298,7 +298,7 @@ describe('PaymentsScreen: Quién adeuda view', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Al día' }))
     await screen.findByText('Ningún alumno mensual activo está al día.')
     await userEvent.click(screen.getByRole('button', { name: 'Todos' }))
-    await screen.findByText('No hay alumnos mensuales activos.')
+    await screen.findByText('No hay alumnos con cuota.')
 
     const [first, second, third] = requestsTo(fetchFn, STANDINGS)
     expect(query(first, 'standing')).toBe('IN_ARREARS')

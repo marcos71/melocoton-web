@@ -18,6 +18,7 @@ import {
   formatWeekdayPlural,
   overbookedText,
 } from '../lib/format'
+import { scheduledReason } from '../lib/withdrawals'
 import { assignmentNotice } from '../lib/assignmentNotice'
 import { listFromState, type StudentNavState } from '../lib/navState'
 import { SLOT_CAPACITY, isFullOfFixedStudents } from '../lib/slotRules'
@@ -34,6 +35,7 @@ const ERROR_TEXTS: Record<string, string> = {
   slot_inactive: 'Ese turno está desactivado: no admite reservas nuevas. Elegí otro.',
   enrollment_type_mismatch: 'Solo un alumno mensual tiene turno fijo.',
   student_inactive: 'El alumno está inactivo.',
+  withdrawal_scheduled: 'Ya tiene la baja programada.',
   fixed_students_full: `Ese turno ya tiene ${SLOT_CAPACITY} alumnos fijos. Elegí otro turno.`,
 }
 
@@ -63,6 +65,17 @@ function unavailableReason(slot: SlotItem, current: StudentProfile['fixedSlot'])
   return undefined
 }
 
+/** Why the student cannot get a fixed slot at all, or null when the form applies. */
+function blockedReason(student: StudentProfile, replacing: boolean): string | null {
+  if (student.enrollmentType !== 'MONTHLY') return 'Solo un alumno mensual tiene turno fijo.'
+  if (!student.active) return 'El alumno está inactivo: no se le asignan turnos ni clases.'
+  if (student.withdrawalEffectiveDate) {
+    const what = replacing ? 'no se le cambia el turno fijo' : 'no se le asigna turno fijo'
+    return scheduledReason(student.withdrawalEffectiveDate, what)
+  }
+  return null
+}
+
 function FixedSlotForm({ student }: { student: StudentProfile }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -72,6 +85,8 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
   const assign = useAssignFixedSlot(student.id)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
+  /** DI-175 backup: the API says the student owes a closed span; the way out is to pay it. */
+  const [owesClosedSpan, setOwesClosedSpan] = useState(false)
 
   const from = listFromState(location.state)
   const profileState: StudentNavState = from ? { from } : {}
@@ -80,17 +95,14 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
 
   useBackTarget({ to: `/students/${student.id}`, label: 'Ficha', state: profileState })
 
-  if (student.enrollmentType !== 'MONTHLY' || !student.active) {
+  const blockedText = blockedReason(student, replacing)
+  if (blockedText !== null) {
     return (
       <section className={styles.screen}>
         <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
           Turno fijo
         </h1>
-        <p className={styles.empty}>
-          {student.enrollmentType !== 'MONTHLY'
-            ? 'Solo un alumno mensual tiene turno fijo.'
-            : 'El alumno está inactivo: no se le asignan turnos ni clases.'}
-        </p>
+        <p className={styles.empty}>{blockedText}</p>
       </section>
     )
   }
@@ -140,6 +152,7 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
   function onSubmit() {
     if (!selected) return
     setApiError(null)
+    setOwesClosedSpan(false)
     assign.mutate(selected.id, {
       onSuccess: (result) => {
         const state: StudentNavState = {
@@ -155,6 +168,7 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
         }
         // The choice no longer holds; the slots were already read again when the call settled.
         if (error instanceof ApiError && CLEARS_CHOICE.has(error.code)) setSelectedId(null)
+        setOwesClosedSpan(error instanceof ApiError && error.code === 'in_arrears')
         setApiError(actionErrorText(error, { byCode: ERROR_TEXTS }))
       },
     })
@@ -233,6 +247,16 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
             </p>
           )}
 
+          {owesClosedSpan && (
+            <Link
+              className={styles.secondaryButton}
+              to={`/payments/new?student=${student.id}`}
+              state={{ from: `/students/${student.id}` }}
+            >
+              Registrar pago
+            </Link>
+          )}
+
           <div className={styles.actions}>
             {selected ? (
               <button type="submit" className={styles.button} disabled={assign.isPending}>
@@ -241,13 +265,6 @@ function FixedSlotForm({ student }: { student: StudentProfile }) {
             ) : (
               <DisabledReason primary label={actionLabel} reason="Elegí un turno." />
             )}
-            <Link
-              className={styles.secondaryButton}
-              to={`/students/${student.id}`}
-              state={profileState}
-            >
-              Cancelar
-            </Link>
           </div>
         </form>
       )}

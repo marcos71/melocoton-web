@@ -20,10 +20,13 @@ export const STUDENT_PATHS = [
   '/students/:id/drop-in/new',
   '/students/:id/calendar',
   '/students/:id/makeup',
+  '/students/:id/withdraw',
+  '/students/:id/reactivate',
+  '/students/:id/enrollment',
 ] as const
 
 /** Routes of the Turnos tab beyond the list (docs/pantallas_turnos.md, 1.2): the lead teacher only. */
-export const SLOT_PATHS = ['/slots/new', '/slots/:id/edit'] as const
+export const SLOT_PATHS = ['/slots/new', '/slots/:id/edit', '/slots/:id/deactivate'] as const
 
 /** Routes of the Piezas tab beyond the list: the student's own pieces and the teachers' (docs: DI-78). */
 export const PIECE_PATHS = ['/pieces/new', '/pieces/:id', '/pieces/:id/edit'] as const
@@ -43,6 +46,12 @@ export const MAKEUP_REQUEST_PATHS = [
   '/pending/makeup-requests/:id/reject',
   '/pending/makeup-requests/:id/counter-propose',
 ] as const
+
+/** Resolving withdrawal requests (RF-21, DI-169): the lead teacher only, reached from Pendientes. */
+export const WITHDRAWAL_REQUEST_PATHS = ['/pending/withdrawal-requests/:id'] as const
+
+/** Routes of the student's Inicio beyond the screen itself (CU-10). */
+export const HOME_PATHS = ['/home/withdrawal'] as const
 
 /** Screens both teachers reach from the account menu (DI-94): the pending items. */
 export const TEACHER_PATHS = ['/pending'] as const
@@ -64,11 +73,12 @@ export function allowedPaths(role: Role): string[] {
         ...TEACHER_PIECE_PATHS,
         ...TEACHER_PATHS,
         ...MAKEUP_REQUEST_PATHS,
+        ...WITHDRAWAL_REQUEST_PATHS,
       ]
     case 'ASSISTANT_TEACHER':
       return [...tabs, ...TEACHER_PIECE_PATHS, ...TEACHER_PATHS]
     case 'STUDENT':
-      return [...tabs, ...PIECE_PATHS, ...CALENDAR_PATHS]
+      return [...tabs, ...PIECE_PATHS, ...CALENDAR_PATHS, ...HOME_PATHS]
   }
 }
 

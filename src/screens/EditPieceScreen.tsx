@@ -104,7 +104,6 @@ function EditForm({ piece, listUrl, onGone }: EditFormProps) {
       defaultValues={{ name: piece.name, notes: piece.notes ?? '' }}
       apiError={apiError}
       onSubmit={onSubmit}
-      cancelTo={`/pieces/${piece.id}`}
       submitLabel="Guardar cambios"
       pendingLabel="Guardando…"
     />

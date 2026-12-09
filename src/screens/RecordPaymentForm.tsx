@@ -1,5 +1,4 @@
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form'
-import { Link } from 'react-router'
 import { readErrorText } from '../api/actionErrors'
 import type { PayableItems } from '../api/payments'
 import type { StudentDirectoryEntry } from '../api/students'
@@ -41,7 +40,6 @@ type RecordPaymentFormProps = {
   online: boolean
   pending: boolean
   apiError: string | null
-  cancelTo: string
   onStudentChange: (id: number | null) => void
   onSubmit: (values: PaymentFormValues) => Promise<void>
 }
@@ -60,7 +58,6 @@ export function RecordPaymentForm({
   online,
   pending,
   apiError,
-  cancelTo,
   onStudentChange,
   onSubmit,
 }: RecordPaymentFormProps) {
@@ -285,9 +282,6 @@ export function RecordPaymentForm({
               {busy ? 'Revisando…' : 'Revisar pago'}
             </button>
           )}
-          <Link className={screenStyles.secondaryButton} to={cancelTo}>
-            Cancelar
-          </Link>
         </div>
       </form>
     </section>

@@ -107,8 +107,25 @@ describe('StudentCalendarScreen', () => {
     })
     renderTeacher()
 
-    expect(await screen.findByText('El alumno está inactivo: no se le piden recuperaciones.')).toBeInTheDocument()
+    expect(await screen.findByText('Está inactivo: ves su historial de clases.')).toBeInTheDocument()
+    expect(
+      screen.getAllByText(
+        'Está inactivo: no se le piden recuperaciones. Sus ausencias se conservan y su plazo sigue corriendo.',
+      ),
+    ).toHaveLength(1)
+    expect(screen.getByText(/Se puede pedir hasta el/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Pedir recuperación' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pedir recuperación' })).not.toBeInTheDocument()
+  })
+
+  it('CU07_anActiveStudentHasNoHistoryNoticeAndKeepsTheRequestLink', async () => {
+    stubStudentCalendar({
+      [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
+    })
+    renderTeacher()
+
+    expect(await screen.findByRole('link', { name: 'Pedir recuperación' })).toBeInTheDocument()
+    expect(screen.queryByText('Está inactivo: ves su historial de clases.')).not.toBeInTheDocument()
   })
 
   it('RF18_teacherCancelsThroughBookingsCancel', async () => {

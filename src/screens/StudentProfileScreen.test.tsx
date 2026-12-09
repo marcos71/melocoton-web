@@ -1,5 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { onlineManager } from '@tanstack/react-query'
 import { errorResponse, expectNoScreenCalls, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
 import {
   brunoProfile,
@@ -106,6 +107,14 @@ describe('StudentProfileScreen: monthly student', () => {
     renderProfile(11)
 
     expect(await screen.findByText('No tiene clases próximas.')).toBeInTheDocument()
+  })
+
+  it('RF46_anInactiveStudentWithoutAFixedSlotIsNotToldToAssignOne', async () => {
+    stubApi(profileRoute(14, brunoProfile))
+    renderProfile(14)
+
+    expect(await screen.findByText('No tiene clases próximas.')).toBeInTheDocument()
+    expect(screen.queryByText(/Asignale un turno fijo para generarlas/)).not.toBeInTheDocument()
   })
 
   it('RF05_anInactiveStudentShowsTheReasonInsteadOfTheActionsButCanBeEdited', async () => {
@@ -551,15 +560,299 @@ describe('StudentProfileScreen: Pagos section (DI-131)', () => {
     expect(payments.getByRole('link', { name: 'Registrar pago' })).toBeInTheDocument()
   })
 
+  it('DI175_fixedSlotDisabledWithMonthsAndPayLink', async () => {
+    stubApi({
+      ...profileRoute(12, { ...luisProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-09'] }),
+      [SLOTS]: () => jsonResponse(200, [tuesdaySlot]),
+    })
+    renderProfile(12)
+
+    const fixed = within(await screen.findByRole('region', { name: 'Turno fijo' }))
+    const button = fixed.getByRole('button', { name: 'Asignar turno fijo' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription(
+      'Adeuda septiembre 2026 de cuando era mensual: registrá ese pago para asignarle turno fijo.',
+    )
+    expect(fixed.getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=12',
+    )
+    expect(fixed.queryByRole('link', { name: 'Asignar turno fijo' })).not.toBeInTheDocument()
+  })
+
+  it('DI175_dropInBookingDisabledWithMonthsAndPayLink', async () => {
+    stubApi(
+      profileRoute(13, { ...lucasProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-10'] }),
+    )
+    renderProfile(13)
+
+    const lessons = within(await screen.findByRole('region', { name: 'Próximas clases' }))
+    const button = lessons.getByRole('button', { name: 'Anotar clase suelta' })
+    expect(button).toHaveAccessibleDescription(
+      'Adeuda octubre 2026 de cuando era mensual: registrá ese pago para anotarle clases sueltas.',
+    )
+    expect(lessons.getByRole('link', { name: 'Registrar pago' })).toHaveAttribute(
+      'href',
+      '/payments/new?student=13',
+    )
+    expect(lessons.queryByRole('link', { name: 'Anotar clase suelta' })).not.toBeInTheDocument()
+  })
+
+  it('DI175_currentSpanDebtDoesNotBlockTheAssignment', async () => {
+    stubApi({
+      ...profileRoute(12, { ...luisProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-11'] }),
+      [SLOTS]: () => jsonResponse(200, [tuesdaySlot]),
+    })
+    renderProfile(12)
+
+    expect(await screen.findByRole('link', { name: 'Asignar turno fijo' })).toBeInTheDocument()
+  })
+
+  it('DI174_inactiveStudentShowsItsStanding', async () => {
+    stubApi(
+      profileRoute(14, { ...brunoProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-09'] }),
+    )
+    renderProfile(14)
+
+    const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
+    expect(payments.getByText('Adeuda', { selector: 'span' })).toBeInTheDocument()
+    expect(payments.getByText('septiembre 2026')).toBeInTheDocument()
+    expect(payments.queryByText(/nunca fue mensual/)).not.toBeInTheDocument()
+  })
+
+  it('DI174_inactiveNeverMonthlyExplainsWhy', async () => {
+    stubApi(profileRoute(14, brunoProfile))
+    renderProfile(14)
+
+    const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
+    expect(payments.getByText('No tiene Al día / Adeuda: nunca fue mensual.')).toBeInTheDocument()
+  })
+
   it('DI112_anInactiveStudentHasRecordPaymentInactiveWithTheReason', async () => {
     stubApi(profileRoute(14, brunoProfile))
     renderProfile(14)
 
     const payments = within(await screen.findByRole('region', { name: 'Pagos' }))
-    expect(payments.getByText('Está inactivo: no se calcula Al día / Adeuda.')).toBeInTheDocument()
+    expect(payments.getByText('No tiene Al día / Adeuda: nunca fue mensual.')).toBeInTheDocument()
     const button = payments.getByRole('button', { name: 'Registrar pago' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription('El alumno está inactivo: no se le registran pagos.')
     expect(payments.getByRole('link', { name: 'Ver sus pagos' })).toBeInTheDocument()
+  })
+})
+
+describe('StudentProfileScreen: account actions (iteration 7a)', () => {
+  it('CU11_activeProfileOffersEnrollmentChangeAndWithdraw', async () => {
+    stubApi({ ...profileRoute(11, luciaProfile), ...profileRoute(13, lucasProfile) })
+    const { unmount } = renderProfile(11)
+
+    const account = within(await screen.findByRole('region', { name: 'Cuenta' }))
+    expect(account.getByRole('link', { name: 'Pasar a clase suelta' })).toHaveAttribute(
+      'href',
+      '/students/11/enrollment',
+    )
+    expect(account.getByRole('link', { name: 'Dar de baja' })).toHaveAttribute('href', '/students/11/withdraw')
+    expect(screen.queryByRole('link', { name: 'Reactivar' })).not.toBeInTheDocument()
+    unmount()
+
+    renderProfile(13)
+    const dropInAccount = within(await screen.findByRole('region', { name: 'Cuenta' }))
+    expect(dropInAccount.getByRole('link', { name: 'Pasar a mensual' })).toHaveAttribute(
+      'href',
+      '/students/13/enrollment',
+    )
+  })
+
+  it('RF46_inactiveProfileOffersReactivateFirst', async () => {
+    stubApi(profileRoute(14, brunoProfile))
+    renderProfile(14)
+
+    const reactivate = await screen.findByRole('link', { name: 'Reactivar' })
+    expect(reactivate).toHaveAttribute('href', '/students/14/reactivate')
+    expect(screen.getByText('Está inactivo: no inicia sesión ni se le asignan clases.')).toBeInTheDocument()
+    // It comes right after the title, before the data.
+    const heading = screen.getByRole('heading', { name: 'Bruno Ríos', level: 1 })
+    const data = screen.getByRole('region', { name: 'Datos' })
+    expect(heading.compareDocumentPosition(reactivate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(reactivate.compareDocumentPosition(data) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Cuenta' })).not.toBeInTheDocument()
+  })
+})
+
+describe('StudentProfileScreen: scheduled withdrawal (DI-187, RF-21)', () => {
+  const CANCEL = 'POST /api/v1/students/11/scheduled-withdrawal/cancel'
+  const scheduledLucia = { ...luciaProfile, withdrawalEffectiveDate: '2026-12-01' }
+
+  afterEach(() => onlineManager.setOnline(true))
+
+  it('DI187_showsTheBadgeAndTheLineWithTheDates', async () => {
+    stubApi(profileRoute(11, scheduledLucia))
+    renderProfile(11)
+
+    await screen.findByRole('heading', { name: 'Lucía Pérez', level: 1 })
+    expect(screen.getByText('Activo')).toBeInTheDocument()
+    expect(screen.getByText('Baja programada')).toBeInTheDocument()
+    expect(
+      screen.getByText('Se da de baja el 1 de dic de 2026. Viene a sus clases hasta el 30 de nov de 2026.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancelar baja programada' })).toBeEnabled()
+  })
+
+  it('DI187_aProfileWithoutItHasNeitherTheBadgeNorTheBlock', async () => {
+    stubApi(profileRoute(11, luciaProfile))
+    renderProfile(11)
+
+    await screen.findByRole('heading', { name: 'Lucía Pérez', level: 1 })
+    expect(screen.queryByText('Baja programada')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar baja programada' })).not.toBeInTheDocument()
+  })
+
+  it('RF21_cancellingAsksConfirmationMentionsTheMakeupsAndShowsTheNotice', async () => {
+    const user = userEvent.setup()
+    let cancelled = false
+    const fetchFn = stubApi({
+      'GET /api/v1/students/11': () => jsonResponse(200, cancelled ? luciaProfile : scheduledLucia),
+      [CANCEL]: () => {
+        cancelled = true
+        return jsonResponse(200, luciaProfile)
+      },
+    })
+    renderProfile(11)
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar baja programada' }))
+    const dialog = screen.getByRole('alertdialog', { name: '¿Cancelar la baja programada de Lucía Pérez?' })
+    expect(dialog).toHaveTextContent(
+      'Sigue en el taller y se le vuelven a generar sus clases fijas. Las recuperaciones y solicitudes que se cancelaron no vuelven: si las quiere, hay que pedirlas de nuevo.',
+    )
+    expect(within(dialog).getByRole('button', { name: 'Volver' })).toHaveFocus()
+    expect(requestsTo(fetchFn, CANCEL)).toHaveLength(0)
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, cancelar la baja' }))
+
+    expect(await screen.findByText('Cancelamos la baja programada de Lucía Pérez.')).toBeInTheDocument()
+    expect(requestsTo(fetchFn, CANCEL)).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Lucía Pérez', level: 1 })).toHaveFocus()
+    await waitFor(() => expect(screen.queryByText('Baja programada')).not.toBeInTheDocument())
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('RF21_aConflictShowsTheErrorAndReadsTheProfileAgain', async () => {
+    const user = userEvent.setup()
+    let cancelled = false
+    stubApi({
+      'GET /api/v1/students/11': () => jsonResponse(200, cancelled ? { ...luciaProfile, active: false } : scheduledLucia),
+      [CANCEL]: () => {
+        cancelled = true
+        return errorResponse(409, 'status_conflict', 'otro texto')
+      },
+    })
+    renderProfile(11)
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar baja programada' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, cancelar la baja' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Error: La baja ya no está programada: puede que ya se haya aplicado.',
+    )
+    expect(await screen.findByText('Inactivo')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('DI193_fromTheEffectiveDateTheCancelIsDisabledWithTheReason', async () => {
+    // 00:30 of 1 January in Buenos Aires.
+    vi.setSystemTime(new Date('2027-01-01T03:30:00Z'))
+    stubApi(profileRoute(11, { ...luciaProfile, withdrawalEffectiveDate: '2027-01-01' }))
+    renderProfile(11)
+
+    const button = await screen.findByRole('button', { name: 'Cancelar baja programada' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription('La baja se aplica hoy: ya no se puede cancelar.')
+    expect(
+      screen.getByText('Se da de baja el 1 de ene de 2027. Viene a sus clases hasta el 31 de dic de 2026.'),
+    ).toBeInTheDocument()
+  })
+
+  it('DI193_theDayBeforeTheCancelIsStillEnabled', async () => {
+    vi.setSystemTime(new Date('2027-01-01T02:30:00Z'))
+    stubApi(profileRoute(11, { ...luciaProfile, withdrawalEffectiveDate: '2027-01-01' }))
+    renderProfile(11)
+
+    expect(await screen.findByRole('button', { name: 'Cancelar baja programada' })).not.toHaveAttribute(
+      'aria-disabled',
+    )
+  })
+
+  it('DI193_offlineReasonComesBeforeTheAppliesTodayOne', async () => {
+    vi.setSystemTime(new Date('2027-01-01T03:30:00Z'))
+    stubApi(profileRoute(11, { ...luciaProfile, withdrawalEffectiveDate: '2027-01-01' }))
+    renderProfile(11)
+    await screen.findByRole('button', { name: 'Cancelar baja programada' })
+
+    act(() => onlineManager.setOnline(false))
+
+    expect(await screen.findByRole('button', { name: 'Cancelar baja programada' })).toHaveAccessibleDescription(
+      'Sin conexión: hace falta internet para cancelar la baja programada.',
+    )
+  })
+
+  it('RF21_offlineShowsTheCancelDisabledWithTheReason', async () => {
+    stubApi(profileRoute(11, scheduledLucia))
+    renderProfile(11)
+    await screen.findByRole('button', { name: 'Cancelar baja programada' })
+
+    act(() => onlineManager.setOnline(false))
+
+    const button = await screen.findByRole('button', { name: 'Cancelar baja programada' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription(
+      'Sin conexión: hace falta internet para cancelar la baja programada.',
+    )
+  })
+
+  it('DI187_theBlockedActionsAreDisabledWithTheirReasonAndTheOthersStayOn', async () => {
+    stubApi(profileRoute(11, scheduledLucia))
+    renderProfile(11)
+
+    const change = await screen.findByRole('button', { name: 'Cambiar turno fijo' })
+    expect(change).toHaveAttribute('aria-disabled', 'true')
+    expect(change).toHaveAccessibleDescription(
+      'Tiene la baja programada para el 1 de dic de 2026: no se le cambia el turno fijo.',
+    )
+    expect(screen.getByRole('button', { name: 'Pasar a clase suelta' })).toHaveAccessibleDescription(
+      'Tiene la baja programada para el 1 de dic de 2026: no se le cambia la modalidad.',
+    )
+    expect(screen.getByRole('button', { name: 'Dar de baja' })).toHaveAccessibleDescription(
+      'Ya tiene la baja programada para el 1 de dic de 2026.',
+    )
+    expect(screen.queryByRole('link', { name: 'Cambiar turno fijo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Dar de baja' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Pedir recuperación' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Registrar pago' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Editar datos' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver calendario' })).toBeInTheDocument()
+  })
+
+  it('DI187_assignFixedSlotIsDisabledToo', async () => {
+    stubApi({ ...profileRoute(12, { ...luisProfile, withdrawalEffectiveDate: '2026-12-01' }), [SLOTS]: () => jsonResponse(200, [tuesdaySlot]) })
+    renderProfile(12)
+
+    const assign = await screen.findByRole('button', { name: 'Asignar turno fijo' })
+    expect(assign).toHaveAccessibleDescription(
+      'Tiene la baja programada para el 1 de dic de 2026: no se le asigna turno fijo.',
+    )
+  })
+
+  it('DI187_theScheduledReasonComesBeforeTheDebtOne', async () => {
+    stubApi(
+      profileRoute(11, {
+        ...scheduledLucia,
+        paymentStanding: 'IN_ARREARS',
+        owedMonths: ['2026-09'],
+      }),
+    )
+    renderProfile(11)
+
+    const change = await screen.findByRole('button', { name: 'Cambiar turno fijo' })
+    expect(change).toHaveAccessibleDescription(/Tiene la baja programada/)
+    expect(screen.queryByText(/de cuando era mensual/)).not.toBeInTheDocument()
   })
 })

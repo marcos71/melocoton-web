@@ -107,3 +107,9 @@ export function neverArrived(error: unknown): boolean {
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Ocurrió un error inesperado. Probá de nuevo.'
 }
+
+/** A read is retried once; a refusal from the API (a missing item, a conflict) is not fixed by trying again. */
+export function retryRead(count: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false
+  return count < 1
+}

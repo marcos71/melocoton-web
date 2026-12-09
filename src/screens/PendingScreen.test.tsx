@@ -28,10 +28,26 @@ function request(id: number, name: string, standing: 'UP_TO_DATE' | 'IN_ARREARS'
   }
 }
 
-function pendingBody(items: ReturnType<typeof item>[], requests: ReturnType<typeof request>[] = []) {
+function withdrawal(id: number, name: string, reason: string | null = null) {
   return {
-    total: items.length + requests.length,
+    id,
+    studentId: 40 + id,
+    studentName: name,
+    createdAt: '2026-10-30T15:00:00Z',
+    reason,
+    paymentStanding: null,
+  }
+}
+
+function pendingBody(
+  items: ReturnType<typeof item>[],
+  requests: ReturnType<typeof request>[] = [],
+  withdrawals: ReturnType<typeof withdrawal>[] = [],
+) {
+  return {
+    total: items.length + requests.length + withdrawals.length,
     makeupRequests: { count: requests.length, items: requests },
+    withdrawalRequests: { count: withdrawals.length, items: withdrawals },
     unrecordedBookings: { count: items.length, items },
   }
 }
@@ -59,7 +75,7 @@ describe('PendingScreen: make-up requests (T-d)', () => {
     expect(card).toHaveTextContent('Pedida el 30/10')
     // The group goes above "Asistencia sin marcar".
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(headings).toEqual(['Solicitudes de recuperación (2)', 'Asistencia sin marcar (0)'])
+    expect(headings).toEqual(['Solicitudes de recuperación (2)', 'Solicitudes de baja (0)', 'Asistencia sin marcar (0)'])
   })
 
   it('DI154_assistantTeacherDoesNotSeeTheRequestsGroup', async () => {
@@ -117,6 +133,72 @@ describe('PendingScreen: make-up requests (T-d)', () => {
     expect(await screen.findByText(/Aprobada\. Reservamos lugar a Lucía P\./)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Cerrar/ }))
     expect(screen.queryByText(/Reservamos lugar/)).not.toBeInTheDocument()
+  })
+})
+
+describe('PendingScreen: withdrawal requests (DI-96)', () => {
+  const withdrawalsGroup = () => screen.findByRole('region', { name: /Solicitudes de baja/ })
+
+  it('DI96_withdrawalRequestsKeepTheApiOrder', async () => {
+    stubApi({
+      [PENDING]: () =>
+        jsonResponse(
+          200,
+          pendingBody([], [], [withdrawal(2, 'Zoe Paz', 'Me mudo'), withdrawal(1, 'Ana Gil')]),
+        ),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    const group = await withdrawalsGroup()
+    expect(within(group).getByRole('heading', { name: 'Solicitudes de baja (2)', level: 2 })).toBeInTheDocument()
+    const cards = within(group).getAllByRole('listitem')
+    expect(cards.map((card) => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      'Zoe Paz',
+      'Ana Gil',
+    ])
+    expect(cards[0]).toHaveTextContent('Me mudo')
+    expect(cards[0]).toHaveTextContent('Pedida el 30/10')
+    expect(cards[1]).not.toHaveTextContent('Motivo')
+  })
+
+  it('DI96_assistantTeacherDoesNotSeeWithdrawals', async () => {
+    stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([], [], [withdrawal(1, 'Ana Gil')])) })
+    renderApp({ role: 'ASSISTANT_TEACHER', path: '/pending' })
+
+    await screen.findByRole('heading', { name: /Asistencia sin marcar/ })
+    expect(screen.queryByRole('heading', { name: /Solicitudes de baja/ })).not.toBeInTheDocument()
+  })
+
+  it('DI169_resolveOpensTheWithdrawalRequestScreen', async () => {
+    stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([], [], [withdrawal(7, 'Ana Gil')])) })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    const link = await screen.findByRole('link', { name: 'Resolver la baja de Ana Gil' })
+    expect(link).toHaveAttribute('href', '/pending/withdrawal-requests/7')
+    expect(link).toHaveTextContent('Resolver baja')
+  })
+
+  it('DI96_withdrawalStandingIsABadgeInText', async () => {
+    stubApi({
+      [PENDING]: () =>
+        jsonResponse(200, {
+          ...pendingBody([], [], []),
+          withdrawalRequests: {
+            count: 1,
+            items: [{ ...withdrawal(1, 'Ana Gil'), paymentStanding: 'IN_ARREARS' }],
+          },
+        }),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    expect(within(await withdrawalsGroup()).getByText('Adeuda')).toBeInTheDocument()
+  })
+
+  it('DI96_emptyWithdrawalGroupText', async () => {
+    stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([])) })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    expect(within(await withdrawalsGroup()).getByText('No hay solicitudes de baja.')).toBeInTheDocument()
   })
 })
 

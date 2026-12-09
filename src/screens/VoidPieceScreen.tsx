@@ -142,13 +142,6 @@ function VoidForm({ piece, listUrl, onGone }: VoidFormProps) {
         <button type="submit" className={screenStyles.button} disabled={busy}>
           {busy ? 'Anulando…' : 'Anular pieza'}
         </button>
-        <Link
-          className={screenStyles.secondaryButton}
-          to={`/pieces/${piece.id}`}
-          state={listUrl ? { from: listUrl } : undefined}
-        >
-          Cancelar
-        </Link>
       </div>
     </form>
   )

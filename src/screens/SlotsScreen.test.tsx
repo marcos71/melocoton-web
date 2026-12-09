@@ -232,7 +232,25 @@ describe('SlotsScreen: list', () => {
       name: 'Corregir día u horario',
     })
     expect(edit).toHaveAttribute('href', '/slots/2/edit')
-    expect(within(cardOf('Martes 18:00 a 20:00')).queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      within(cardOf('Martes 18:00 a 20:00')).queryByRole('link', { name: 'Corregir día u horario' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('RF06_everyCardOffersToDeactivateTheSlot', async () => {
+    stubApi({
+      [SLOTS]: () => jsonResponse(200, [slotItem(mondayMorning), tuesdayEvening]),
+      [LESSONS]: () => jsonResponse(200, []),
+    })
+    renderSlots()
+
+    await screen.findByText('2 turnos')
+    expect(
+      within(cardOf('Lunes 10:00 a 12:00')).getByRole('link', { name: 'Desactivar turno' }),
+    ).toHaveAttribute('href', '/slots/2/deactivate')
+    expect(
+      within(cardOf('Martes 18:00 a 20:00')).getByRole('link', { name: 'Desactivar turno' }),
+    ).toBeInTheDocument()
   })
 
   it('RF06_withoutSlotsItSaysSoAndPointsToNuevoTurno', async () => {

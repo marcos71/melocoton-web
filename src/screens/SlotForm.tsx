@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { Link } from 'react-router'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { actionErrorText } from '../api/actionErrors'
@@ -178,9 +177,6 @@ export function SlotForm({
         ) : (
           <DisabledReason primary label={submitLabel} reason="No hay cambios para guardar." />
         )}
-        <Link className={styles.secondaryButton} to="/slots">
-          Cancelar
-        </Link>
       </div>
     </form>
   )

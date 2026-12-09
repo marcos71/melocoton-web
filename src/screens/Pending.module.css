@@ -105,3 +105,13 @@
 .fullWidth {
   align-self: stretch;
 }
+
+/* A reason is the student's own text: plain, clipped to two lines on the list. */
+.reason {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

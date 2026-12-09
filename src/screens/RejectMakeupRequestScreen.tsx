@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { actionErrorText } from '../api/actionErrors'
@@ -115,9 +115,6 @@ function RejectForm({ detail }: { detail: MakeupRequestDetail }) {
             reason="Sin conexión: conectate para rechazar la solicitud."
           />
         )}
-        <Link className={screenStyles.secondaryButton} to={`/pending/makeup-requests/${request.id}`}>
-          Cancelar
-        </Link>
       </div>
     </form>
   )

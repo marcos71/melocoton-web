@@ -11,6 +11,12 @@
   gap: 0.5rem;
 }
 
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .columns {
   display: flex;
   flex-direction: column;
@@ -128,5 +134,9 @@
 }
 
 .buttonRow > a {
+  align-self: stretch;
+}
+
+.fullWidth {
   align-self: stretch;
 }

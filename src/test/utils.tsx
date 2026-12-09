@@ -135,7 +135,11 @@ export function stubTeacherHome() {
   return stubApi({
     'GET /api/v1/today': () => jsonResponse(200, todayBody([])),
     'GET /api/v1/pending-items': () =>
-      jsonResponse(200, { total: 0, unrecordedBookings: { count: 0, items: [] } }),
+      jsonResponse(200, {
+        total: 0,
+        withdrawalRequests: { count: 0, items: [] },
+        unrecordedBookings: { count: 0, items: [] },
+      }),
   })
 }
 

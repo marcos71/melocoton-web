@@ -14,6 +14,8 @@ import {
 const LIST = 'GET /api/v1/students/me/makeup-requests'
 const ACCEPT = 'POST /api/v1/students/me/makeup-requests/7/accept'
 const REJECT = 'POST /api/v1/students/me/makeup-requests/7/reject'
+const WITHDRAWALS = 'GET /api/v1/students/me/withdrawal-requests'
+const noWithdrawals = () => jsonResponse(200, { canRequest: false, items: [] })
 const CANCEL = 'POST /api/v1/students/me/makeup-requests/7/cancel'
 
 type Overrides = Record<string, unknown>
@@ -62,6 +64,7 @@ describe('HomeScreen: Mis solicitudes', () => {
     const user = userEvent.setup()
     let cancelled = false
     const fetchFn = stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => jsonResponse(200, cancelled ? [makeupRequest({ status: 'CANCELLED', closeReason: 'CANCELLATION' })] : [makeupRequest()]),
       [CANCEL]: () => {
         cancelled = true
@@ -86,6 +89,7 @@ describe('HomeScreen: Mis solicitudes', () => {
   it('DI48_rejectingACounterProposalAsksConfirmation', async () => {
     const user = userEvent.setup()
     const fetchFn = stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => jsonResponse(200, [counterProposed()]),
       [REJECT]: () => jsonResponse(200, makeupRequest({ status: 'REJECTED' })),
     })
@@ -103,6 +107,7 @@ describe('HomeScreen: Mis solicitudes', () => {
   it('RF44_acceptShowsApproved', async () => {
     const user = userEvent.setup()
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => jsonResponse(200, [counterProposed()]),
       [ACCEPT]: () =>
         jsonResponse(200, counterProposed({ status: 'APPROVED', expiresAt: null })),
@@ -123,6 +128,7 @@ describe('HomeScreen: Mis solicitudes', () => {
     const user = userEvent.setup()
     let accepted = false
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () =>
         jsonResponse(200, [accepted ? counterProposed({ status: 'APPROVED', expiresAt: null }) : counterProposed()]),
       [ACCEPT]: () => {
@@ -143,6 +149,7 @@ describe('HomeScreen: Mis solicitudes', () => {
     const user = userEvent.setup()
     let conflicted = false
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => jsonResponse(200, conflicted ? [] : [counterProposed()]),
       [ACCEPT]: () => {
         conflicted = true
@@ -162,6 +169,7 @@ describe('HomeScreen: Mis solicitudes', () => {
     // The API books the student anyway when the lesson filled up (DI-142): the screen only reads the status.
     const user = userEvent.setup()
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => jsonResponse(200, [counterProposed()]),
       [ACCEPT]: () => jsonResponse(200, counterProposed({ status: 'APPROVED' })),
     })
@@ -177,6 +185,7 @@ describe('HomeScreen: Mis solicitudes', () => {
   it('DI142_targetUnavailableShowsTheErrorAndCalendarioButton', async () => {
     const user = userEvent.setup()
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => jsonResponse(200, [counterProposed()]),
       [ACCEPT]: () =>
         jsonResponse(200, counterProposed({ status: 'CANCELLED', closeReason: 'TARGET_UNAVAILABLE' })),
@@ -192,7 +201,8 @@ describe('HomeScreen: Mis solicitudes', () => {
   })
 
   it('RN19_showsTheTimeLeftAndTheDeadline', async () => {
-    stubApi({ [LIST]: () => jsonResponse(200, [counterProposed()]) })
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals, [LIST]: () => jsonResponse(200, [counterProposed()]) })
     renderApp({ role: 'STUDENT', path: '/home' })
 
     expect(await screen.findByText('La docente propone: martes 10 de noviembre · 18:00')).toBeInTheDocument()
@@ -202,6 +212,7 @@ describe('HomeScreen: Mis solicitudes', () => {
 
   it('RN19_expiredOnTheClientHidesTheButtons', async () => {
     const fetchFn = stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => jsonResponse(200, [counterProposed({ expiresAt: new Date(Date.now() - 60_000).toISOString() })]),
     })
     renderApp({ role: 'STUDENT', path: '/home' })
@@ -215,6 +226,7 @@ describe('HomeScreen: Mis solicitudes', () => {
   it('RF44_counterProposalExpiredShowsItsText', async () => {
     const user = userEvent.setup()
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => jsonResponse(200, [counterProposed()]),
       [ACCEPT]: () => errorResponse(409, 'counter_proposal_expired', 'Venció.'),
     })
@@ -231,7 +243,8 @@ describe('HomeScreen: Mis solicitudes', () => {
   })
 
   it('DI52_acceptComesBeforeRejectInTheDom', async () => {
-    stubApi({ [LIST]: () => jsonResponse(200, [counterProposed()]) })
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals, [LIST]: () => jsonResponse(200, [counterProposed()]) })
     renderApp({ role: 'STUDENT', path: '/home' })
 
     await screen.findByRole('button', { name: 'Aceptar' })
@@ -242,6 +255,7 @@ describe('HomeScreen: Mis solicitudes', () => {
   it('CP09_previousShowsVencio', async () => {
     const user = userEvent.setup()
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () =>
         jsonResponse(200, [makeupRequest({ id: 8, status: 'CANCELLED', closeReason: 'EXPIRED' })]),
     })
@@ -255,6 +269,7 @@ describe('HomeScreen: Mis solicitudes', () => {
   it('DI153_previousShowsTheTeacherReasonAsPlainText', async () => {
     const user = userEvent.setup()
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () =>
         jsonResponse(200, [
           makeupRequest({ id: 8, status: 'REJECTED', closeReason: 'REJECTION', reason: '<b>Sin lugar</b>' }),
@@ -269,6 +284,7 @@ describe('HomeScreen: Mis solicitudes', () => {
   it('RF44_previousApprovedShowsTheDateNewestFirst', async () => {
     const user = userEvent.setup()
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () =>
         jsonResponse(200, [
           makeupRequest({ id: 8, status: 'CANCELLED', closeReason: 'EXPIRED', createdAt: '2026-09-01T10:00:00Z' }),
@@ -285,7 +301,8 @@ describe('HomeScreen: Mis solicitudes', () => {
   })
 
   it('CU21_emptyText', async () => {
-    stubApi({ [LIST]: () => jsonResponse(200, []) })
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals, [LIST]: () => jsonResponse(200, []) })
     renderApp({ role: 'STUDENT', path: '/home' })
 
     expect(await screen.findByRole('heading', { name: 'Mis solicitudes', level: 2 })).toBeInTheDocument()
@@ -294,7 +311,8 @@ describe('HomeScreen: Mis solicitudes', () => {
   })
 
   it('RF44_loadingShowsTextFirst', async () => {
-    stubApi({ [LIST]: () => new Promise<Response>(() => {}) })
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals, [LIST]: () => new Promise<Response>(() => {}) })
     renderApp({ role: 'STUDENT', path: '/home' })
 
     expect(await screen.findByText('Cargando tus solicitudes…')).toBeInTheDocument()
@@ -304,6 +322,7 @@ describe('HomeScreen: Mis solicitudes', () => {
     const user = userEvent.setup()
     let fail = true
     stubApi({
+      [WITHDRAWALS]: noWithdrawals,
       [LIST]: () => (fail ? errorResponse(500, 'internal', 'x') : jsonResponse(200, [])),
     })
     renderApp({ role: 'STUDENT', path: '/home' })
@@ -315,7 +334,8 @@ describe('HomeScreen: Mis solicitudes', () => {
   })
 
   it('RF47_offlineShowsTheReasonInsteadOfTheButton', async () => {
-    stubApi({ [LIST]: () => jsonResponse(200, [makeupRequest()]) })
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals, [LIST]: () => jsonResponse(200, [makeupRequest()]) })
     renderApp({ role: 'STUDENT', path: '/home' })
 
     await screen.findByText('Pendiente')

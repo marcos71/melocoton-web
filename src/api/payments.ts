@@ -9,7 +9,12 @@ import { apiClient, type ApiClient } from './client'
 import { ApiError, callApi, neverArrived } from './errors'
 import { dedupeById } from './pagination'
 import type { components } from './schema'
-import { studentDetailKey } from './students'
+import {
+  paymentsQueryKey,
+  paymentStandingsRootKey,
+  studentDetailKey,
+  studentPaymentsKey,
+} from './queryKeys'
 import { todayQueryKey } from './today'
 
 export type PaymentItem = components['schemas']['PaymentItemResponse']
@@ -31,16 +36,13 @@ export type PaymentFilters = { studentId?: number; concept?: PaymentConceptFilte
 /** Payments per page (DI-115). */
 export const PAYMENT_PAGE_SIZE = 50
 
-/** Common prefix of every payment query: invalidating it refreshes all of them. */
-export const paymentsQueryKey = ['payments'] as const
+export { paymentsQueryKey, paymentStandingsRootKey, studentPaymentsKey } from './queryKeys'
+
 export const paymentsListKey = [...paymentsQueryKey, 'list'] as const
-export const paymentStandingsRootKey = [...paymentsQueryKey, 'standings'] as const
 export const paymentStandingsKey = (standing: StandingFilter | undefined) =>
   [...paymentStandingsRootKey, standing ?? 'ALL'] as const
 export const payableItemsKey = (studentId: number) =>
   [...paymentsQueryKey, 'payable', studentId] as const
-export const studentPaymentsKey = (studentId: number) =>
-  [...paymentsQueryKey, 'student', studentId] as const
 export const myPaymentsKey = [...paymentsQueryKey, 'me'] as const
 
 /** GET /api/v1/payments: one page, newest first. The filters travel on every page (DI-115). */

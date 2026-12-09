@@ -110,12 +110,12 @@ describe('RejectMakeupRequestScreen', () => {
     expect(screen.getByRole('textbox', { name: 'Motivo (obligatorio)' })).toHaveValue('Motivo')
   })
 
-  it('RF16_rejectCancelGoesBackToTheDetail', async () => {
+  it('DI188_rejectHasNoCancelLink', async () => {
     stubApi(routes)
     renderReject()
 
     await reasonField()
-    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/pending/makeup-requests/7')
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument()
   })
 
   it('RF16_rejectNotPendingShowsNoForm', async () => {

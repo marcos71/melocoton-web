@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { apiClient, type ApiClient } from './client'
-import { ApiError, callApi } from './errors'
+import { ApiError, callApi, neverArrived, retryRead } from './errors'
 import { lessonsQueryKey } from './lessons'
 import type { components } from './schema'
-import { studentsQueryKey } from './students'
+import { pendingItemsQueryKey } from './pendingItems'
+import { studentsQueryKey, withdrawalsKey } from './queryKeys'
 
 export type SlotItem = components['schemas']['SlotItemResponse']
 /** What creating a slot answers: the slot without the read-only figures (fixed students, editability). */
@@ -15,6 +16,14 @@ export type UpdateSlotRequest = components['schemas']['UpdateSlotRequest']
 /** Common prefix of every slot query: invalidating it refreshes all of them (docs 1.5). */
 export const slotsQueryKey = ['slots'] as const
 export const slotsListKey = [...slotsQueryKey, 'list', 'ACTIVE'] as const
+export type SlotDeactivationImpact = components['schemas']['SlotDeactivationImpactResponse']
+export type SlotDeactivation = components['schemas']['SlotDeactivationResponse']
+
+/**
+ * Outside `slotsQueryKey` on purpose: the deactivation screen stays open after the action and keeps
+ * the impact it read before it, so refreshing the slots must not read it again.
+ */
+export const slotDeactivationImpactKey = (id: number) => ['slot-deactivation-impact', id] as const
 export const slotDetailKey = (id: number) => [...slotsQueryKey, 'detail', id] as const
 
 /** GET /api/v1/slots?status=ACTIVE. */
@@ -55,6 +64,21 @@ export function slotOverlapDetails(
 ): { dayOfWeek: number; startTime: string; endTime: string } | null {
   const parsed = overlapDetailsSchema.safeParse(error.details)
   return parsed.success ? parsed.data : null
+}
+
+/** GET /api/v1/slots/{id}/deactivation-impact (RF-06, CU-03 E2). */
+export function getSlotDeactivationImpact(
+  id: number,
+  client: ApiClient = apiClient,
+): Promise<SlotDeactivationImpact> {
+  return callApi(() =>
+    client.GET('/api/v1/slots/{id}/deactivation-impact', { params: { path: { id } } }),
+  )
+}
+
+/** POST /api/v1/slots/{id}/deactivate (RF-06). */
+export function deactivateSlot(id: number, client: ApiClient = apiClient): Promise<SlotDeactivation> {
+  return callApi(() => client.POST('/api/v1/slots/{id}/deactivate', { params: { path: { id } } }))
 }
 
 export function useActiveSlotsQuery(options: { enabled?: boolean } = {}) {
@@ -107,6 +131,43 @@ export function useUpdateSlot(id: number) {
     onError: () => {
       // slot_has_bookings, slot_overlap, status_conflict and timeouts all mean the slots on screen are old.
       void queryClient.invalidateQueries({ queryKey: slotsQueryKey })
+    },
+  })
+}
+
+export function useSlotDeactivationImpactQuery(id: number) {
+  return useQuery({
+    queryKey: slotDeactivationImpactKey(id),
+    queryFn: () => getSlotDeactivationImpact(id),
+    enabled: Number.isInteger(id) && id > 0,
+    retry: retryRead,
+  })
+}
+
+/**
+ * `networkMode: 'always'` makes it fail at once when offline instead of firing later. A deactivation
+ * that failed midway leaves the slot half done, so after an error the slots are read again too; the
+ * screen decides what to show by reading the impact again.
+ */
+export function useDeactivateSlot(id: number) {
+  const queryClient = useQueryClient()
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: slotsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: lessonsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: studentsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: pendingItemsQueryKey }),
+      // Students may become inactive and their withdrawal requests closed (DI-190, DI-191).
+      queryClient.invalidateQueries({ queryKey: withdrawalsKey }),
+    ])
+  return useMutation({
+    mutationFn: () => deactivateSlot(id),
+    networkMode: 'always',
+    onSuccess: () => {
+      void refresh()
+    },
+    onError: (error) => {
+      if (!neverArrived(error)) void refresh()
     },
   })
 }

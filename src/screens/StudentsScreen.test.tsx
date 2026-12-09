@@ -57,6 +57,21 @@ describe('StudentsScreen', () => {
     expect(param(requestsTo(fetchFn, SLOTS)[0], 'status')).toBe('ACTIVE')
   })
 
+  it('DI187_aScheduledWithdrawalShowsASecondBadgeAndIsPartOfTheAccessibleName', async () => {
+    stubApi({
+      [LIST]: () => jsonResponse(200, [{ ...luciaItem, withdrawalEffectiveDate: '2026-12-01' }, luisItem]),
+      [SLOTS]: () => jsonResponse(200, [tuesdaySlot]),
+    })
+    renderList()
+
+    const lucia = await screen.findByRole('link', {
+      name: 'Lucía Pérez, Activo, Mensual, Martes 18:00 a 20:00, baja programada para el 1 de dic de 2026',
+    })
+    expect(lucia).toHaveAttribute('href', '/students/11')
+    expect(screen.getAllByText('Baja programada')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Luis Gómez, Activo, Mensual, Sin turno fijo' })).toBeInTheDocument()
+  })
+
   it('RF04_eachRowKeepsTheNameModalitySlotAndStatusInSeparateCells', async () => {
     stubApi({ [LIST]: () => jsonResponse(200, [luciaItem]), [SLOTS]: () => jsonResponse(200, []) })
     renderList()

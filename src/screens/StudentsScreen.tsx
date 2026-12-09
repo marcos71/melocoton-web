@@ -13,7 +13,7 @@ import { SelectField } from '../components/SelectField'
 import { StatusBadge } from '../components/StatusBadge'
 import { StatusFilter } from '../components/StatusFilter'
 import { TextField } from '../components/TextField'
-import { bySlotTime, enrollmentLabel, formatSlot } from '../lib/format'
+import { bySlotTime, enrollmentLabel, formatDate, formatSlot } from '../lib/format'
 import { normalize } from '../lib/text'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import screenStyles from './Screen.module.css'
@@ -63,6 +63,9 @@ function accessibleName(student: StudentItem): string {
   ]
   const turn = turnText(student)
   if (turn) parts.push(turn)
+  if (student.withdrawalEffectiveDate) {
+    parts.push(`baja programada para el ${formatDate(student.withdrawalEffectiveDate)}`)
+  }
   return parts.join(', ')
 }
 
@@ -314,9 +317,12 @@ export function StudentsScreen() {
                     {turn === 'Sin turno fijo' ? <strong>{turn}</strong> : turn}
                   </td>
                   <td className={`${styles.cell} ${styles.state}`}>
-                    <StatusBadge variant={student.active ? 'outline' : 'filled'}>
-                      {student.active ? 'Activo' : 'Inactivo'}
-                    </StatusBadge>
+                    <div className={styles.badges}>
+                      <StatusBadge variant={student.active ? 'outline' : 'filled'}>
+                        {student.active ? 'Activo' : 'Inactivo'}
+                      </StatusBadge>
+                      {student.withdrawalEffectiveDate && <StatusBadge>Baja programada</StatusBadge>}
+                    </div>
                   </td>
                 </tr>
               )

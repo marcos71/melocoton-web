@@ -4,6 +4,7 @@ import { apiClient, type ApiClient } from './client'
 import { ApiError, callApi, neverArrived } from './errors'
 import { lessonsQueryKey } from './lessons'
 import { pendingItemsQueryKey } from './pendingItems'
+import { makeupsKey } from './queryKeys'
 import type { components } from './schema'
 import { slotsQueryKey } from './slots'
 import { studentDetailKey } from './students'
@@ -25,7 +26,7 @@ export type CounterProposeInput = components['schemas']['CounterProposeMakeupReq
 export type Who = 'me' | number
 
 /** Common prefix of every make-up query: invalidating it refreshes all of them. */
-export const makeupsKey = ['makeups'] as const
+export { makeupsKey }
 export const calendarKey = (who: Who, month: string) =>
   [...makeupsKey, 'calendar', who, month] as const
 export const candidatesKey = (who: Who) => [...makeupsKey, 'candidates', who] as const
