@@ -1694,6 +1694,11 @@ export interface components {
              */
             originalBookingId?: number | null;
             /**
+             * @description For a make-up, what it recovers: ABSENCE (RN-01 applies) or EXCEPTIONAL, a lesson closed by the workshop (RF-63, DI-202). Null for any other booking
+             * @enum {string|null}
+             */
+            originalKind?: "ABSENCE" | "EXCEPTIONAL" | null;
+            /**
              * Format: date
              * @description Date of that absence
              */
@@ -1733,6 +1738,7 @@ export interface components {
         };
         CancelledMakeupResponse: {
             booking: components["schemas"]["CancelledMakeupBookingResponse"];
+            /** @description True when the right was returned: the month's make-up right for an ABSENCE make-up, or the exceptional make-up itself for an EXCEPTIONAL one (DI-202) */
             entitlementRestored: boolean;
         };
         CancelledResponse: {

@@ -10,7 +10,7 @@ import { DisabledReason } from '../components/DisabledReason'
 import { Notice } from '../components/Notice'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatLessonDate, formatWeekdayDate } from '../lib/format'
-import { requestedOn, spotsText } from '../lib/makeups'
+import { approveDialogText, requestedOn, spotsText } from '../lib/makeups'
 import type { NoticeData } from '../lib/navState'
 import { formatMonthList, standingLabel } from '../lib/payments'
 import { useOnline } from '../lib/useOnline'
@@ -53,6 +53,13 @@ function Resolution({ detail }: { detail: MakeupRequestDetail }) {
   const [error, setError] = useState<string | null>(null)
   const approveRef = useRef<HTMLButtonElement>(null)
 
+  const approveDescription = approveDialogText(
+    request.original.kind,
+    student.name,
+    formatWeekdayDate(request.target.lessonDate),
+    request.target.startTime,
+  )
+
   function leaveWith(notice: NoticeData) {
     void navigate('/pending', { state: { notice } })
   }
@@ -87,9 +94,15 @@ function Resolution({ detail }: { detail: MakeupRequestDetail }) {
             <h2 className={styles.cardTitle}>{student.name}</h2>
             <dl className={styles.facts}>
               <div>
-                <dt>Ausencia</dt>
+                <dt>{request.original.kind === 'EXCEPTIONAL' ? 'Clase cerrada por el taller' : 'Ausencia'}</dt>
                 <dd>{formatLessonDate(request.original.lessonDate)}</dd>
               </div>
+              {request.original.kind === 'EXCEPTIONAL' && (
+                <div>
+                  <dt>Tipo</dt>
+                  <dd>Recuperación excepcional</dd>
+                </div>
+              )}
               <div>
                 <dt>Fecha pedida</dt>
                 <dd>
@@ -163,7 +176,7 @@ function Resolution({ detail }: { detail: MakeupRequestDetail }) {
       {dialog === 'approve' && (
         <ConfirmDialog
           title="¿Aprobar la recuperación?"
-          description={`Reservás lugar a ${student.name} el ${formatWeekdayDate(request.target.lessonDate)}, ${request.target.startTime}. Si se cancela con menos de 24 horas, el derecho no se devuelve.`}
+          description={approveDescription}
           confirmLabel="Aprobar"
           pendingLabel="Aprobando…"
           cancelLabel="Volver"

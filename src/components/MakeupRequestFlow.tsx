@@ -18,6 +18,7 @@ import {
   paymentsLink,
   requestBlock,
   requestsLink,
+  type OriginKind,
   type Voice,
 } from '../lib/makeups'
 import { useNow } from '../lib/useNow'
@@ -56,7 +57,13 @@ function pathsFor(who: Who): Paths {
 type Terminal = { text: string; link: { to: string; label: string } }
 
 /** Failures that end the flow: nothing the student can change on these steps (4e to 4h). */
-function terminalFor(error: unknown, voice: Voice, paths: Paths, standing: RequestStanding | null) {
+function terminalFor(
+  error: unknown,
+  voice: Voice,
+  paths: Paths,
+  standing: RequestStanding | null,
+  kind: OriginKind | null,
+) {
   if (!(error instanceof ApiError)) return null
   const student = voice === 'student'
   const toCalendar = { to: paths.calendar, label: 'Volver al calendario' }
@@ -66,7 +73,13 @@ function terminalFor(error: unknown, voice: Voice, paths: Paths, standing: Reque
       return { text: arrearsText(owed.length > 0 ? owed : (standing?.owedMonths ?? []), voice), link: paymentsLink(paths.payments, voice) }
     }
     case 'absence_expired':
-      return { text: 'Venció el plazo para pedir la recuperación de esa ausencia.', link: toCalendar }
+      return {
+        text:
+          kind === 'EXCEPTIONAL'
+            ? 'Venció el plazo para pedir la recuperación excepcional de esa clase.'
+            : 'Venció el plazo para pedir la recuperación de esa ausencia.',
+        link: toCalendar,
+      }
     case 'entitlement_used':
       return {
         text: 'Ya se usó la recuperación de ese mes.',
@@ -180,7 +193,7 @@ export function MakeupRequestFlow({
             goTo(2)
             return
           }
-          const ended = terminalFor(error, voice, paths, standing)
+          const ended = terminalFor(error, voice, paths, standing, chosen.kind)
           if (ended) setTerminal(ended)
           else setSendError(actionErrorText(error))
         },
@@ -197,7 +210,7 @@ export function MakeupRequestFlow({
   if (terminal) return <Ended heading={heading} terminal={terminal} />
 
   const targetsEnded = targetsQuery.isError
-    ? terminalFor(targetsQuery.error, voice, paths, standing)
+    ? terminalFor(targetsQuery.error, voice, paths, standing, chosen?.kind ?? null)
     : null
   if (targetsEnded) return <Ended heading={heading} terminal={targetsEnded} />
 
@@ -210,10 +223,10 @@ export function MakeupRequestFlow({
           text={`Actuás en nombre de ${studentName}. La solicitud queda a su nombre y se aplican las mismas reglas.`}
         />
       )}
-      {candidatesQuery.isPending && <p role="status">Cargando ausencias…</p>}
+      {candidatesQuery.isPending && <p role="status">Cargando clases a recuperar…</p>}
       {candidatesQuery.isError && (
         <QueryError
-          title="No pudimos cargar las ausencias"
+          title="No pudimos cargar las clases a recuperar"
           reason={readErrorText(candidatesQuery.error)}
           onRetry={() => void candidatesQuery.refetch()}
           retrying={candidatesQuery.isFetching}

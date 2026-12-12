@@ -1,4 +1,5 @@
 import type { CalendarBooking, MakeupCandidate, MakeupEntitlement, MakeupRequest } from '../api/makeups'
+import { formatNumericDate, monthOnlyName } from './calendarMonth'
 import { formatLessonDate, MONTHS } from './format'
 import { formatMonthList, formatPeriod } from './payments'
 import { addDays, workshopNow, workshopToday } from './workshopTime'
@@ -11,6 +12,8 @@ export type Voice = 'student' | 'teacher'
 export type EntitlementStatus = MakeupEntitlement['status']
 export type RequestStatus = MakeupRequest['status']
 export type CloseReason = NonNullable<MakeupRequest['closeReason']>
+/** ABSENCE: an absence to recover (RN-01). EXCEPTIONAL: a lesson the workshop closed (RF-63, D-36). */
+export type OriginKind = MakeupCandidate['kind']
 export type CancellationReason = NonNullable<CalendarBooking['cancellationReason']>
 
 const ENTITLEMENT_LABELS: Record<EntitlementStatus, string> = {
@@ -66,12 +69,13 @@ const CLOSE_REASON_TEXTS: Record<Exclude<CloseReason, 'REJECTION'>, Record<Voice
  * (plain text, DI-153). `null` while the request is open or approved.
  */
 export function closeReasonText(
-  request: Pick<MakeupRequest, 'closeReason' | 'reason'>,
+  request: Pick<MakeupRequest, 'closeReason' | 'reason'> & { original: { kind: OriginKind } },
   voice: Voice,
 ): string | null {
   const { closeReason, reason } = request
   if (closeReason === null || closeReason === undefined) return null
   if (closeReason === 'REJECTION') return reason?.trim() ? reason : 'se rechazó.'
+  if (closeReason === 'EXPIRED' && request.original.kind === 'EXCEPTIONAL') return 'venció.'
   return CLOSE_REASON_TEXTS[closeReason][voice]
 }
 
@@ -171,13 +175,19 @@ function dayAndMonth(date: string): string {
   return `${day}/${month}`
 }
 
-/** Why this absence cannot be chosen now (D-60, CP-05), or `undefined` when it can. */
+/** Why this lesson cannot be chosen now (D-60, CP-05), or `undefined` when it can. */
 export function candidateUnavailableReason(
-  candidate: Pick<MakeupCandidate, 'entitlementMonth' | 'entitlementStatus' | 'requestableFrom'>,
+  candidate: Pick<MakeupCandidate, 'kind' | 'entitlementMonth' | 'entitlementStatus' | 'requestableFrom'>,
   today: string,
   voice: Voice,
 ): string | undefined {
-  if (candidate.entitlementStatus === 'RESERVED') {
+  if (candidate.kind === 'EXCEPTIONAL') {
+    // DI-217: for an exceptional, the status is the exceptional's own, never the month's.
+    if (candidate.entitlementStatus === 'RESERVED') {
+      return 'La recuperación de esta clase ya está reservada.'
+    }
+    if (candidate.entitlementStatus !== 'AVAILABLE') return 'Esa clase no se puede recuperar.'
+  } else if (candidate.entitlementStatus === 'RESERVED') {
     return `La recuperación de ${monthOnly(candidate.entitlementMonth)} ya está reservada para otra clase.`
   }
   if (candidate.requestableFrom > today) {
@@ -188,6 +198,41 @@ export function candidateUnavailableReason(
     return voice === 'student' ? `La podés pedir desde ${from}.` : `Se puede pedir desde ${from}.`
   }
   return undefined
+}
+
+/** DI-240: what a candidate is and until when it can be requested, under its date. */
+export function candidateSubtitle(candidate: Pick<MakeupCandidate, 'kind' | 'requestDeadline'>): string {
+  const until = `hasta el ${formatNumericDate(candidate.requestDeadline)}`
+  return candidate.kind === 'EXCEPTIONAL'
+    ? `Cancelada por cierre del taller · Recuperación excepcional · ${until}`
+    : `Ausente a recuperar · ${until}`
+}
+
+/** "no usa tu recuperación de octubre": an exceptional never spends the month's right (RN-01, RF-63). */
+export function exceptionalNote(lessonDate: string, voice: Voice): string {
+  const month = monthOnlyName(entitlementMonthOf(lessonDate))
+  return `no usa ${voice === 'student' ? 'tu' : 'su'} recuperación de ${month}`
+}
+
+/** DI-218: what the request recovers, on Pendientes or on Mis solicitudes; `date` is already formatted. */
+export function originText(kind: OriginKind, date: string, place: 'pending' | 'myRequests'): string {
+  if (place === 'pending') {
+    return kind === 'EXCEPTIONAL' ? `Clase cerrada del ${date} · Recuperación excepcional` : `Ausencia del ${date}`
+  }
+  return kind === 'EXCEPTIONAL' ? `Recuperación excepcional del ${date}` : `Recuperación del ${date}`
+}
+
+/** DI-202: what the lead teacher confirms when approving; `date` is already formatted. */
+export function approveDialogText(
+  kind: OriginKind,
+  studentName: string,
+  date: string,
+  startTime: string,
+): string {
+  const reservation = `Reservás lugar a ${studentName} el ${date}, ${startTime}.`
+  return kind === 'EXCEPTIONAL'
+    ? `${reservation} Es una recuperación excepcional: no usa su recuperación del mes. Si se cancela con menos de 24 horas, no se le devuelve.`
+    : `${reservation} Si se cancela con menos de 24 horas, el derecho no se devuelve.`
 }
 
 /** The request still waiting for an answer: there is at most one (RN-19). */

@@ -1,15 +1,19 @@
 import {
+  approveDialogText,
   arrearsText,
   cancellationReasonLabel,
+  candidateSubtitle,
   candidateUnavailableReason,
   closeReasonText,
   counterProposalDeadline,
   entitlementLabel,
   entitlementMonthOf,
   entitlementsToShow,
+  exceptionalNote,
   monthName,
   OFFLINE_REQUEST_REASON,
   openRequest,
+  originText,
   requestBlock,
   requestStatusLabel,
 } from './makeups'
@@ -43,15 +47,37 @@ describe('make-up labels', () => {
   })
 })
 
+describe('approveDialogText', () => {
+  it('DI202_approveTextSaysWhetherTheMonthlyRightIsUsed', () => {
+    expect(approveDialogText('ABSENCE', 'Lucía P.', 'jue 15 de oct', '10:00')).toBe(
+      'Reservás lugar a Lucía P. el jue 15 de oct, 10:00. Si se cancela con menos de 24 horas, el derecho no se devuelve.',
+    )
+    expect(approveDialogText('EXCEPTIONAL', 'Lucía P.', 'jue 15 de oct', '10:00')).toBe(
+      'Reservás lugar a Lucía P. el jue 15 de oct, 10:00. Es una recuperación excepcional: no usa su recuperación del mes. Si se cancela con menos de 24 horas, no se le devuelve.',
+    )
+  })
+})
+
 describe('closeReasonText', () => {
+  const absence = { kind: 'ABSENCE' as const }
+
+  it('DI242_anExpiredExceptionalDoesNotMentionTheMonthlyRight', () => {
+    const request = { closeReason: 'EXPIRED' as const, reason: null, original: { kind: 'EXCEPTIONAL' as const } }
+    expect(closeReasonText(request, 'student')).toBe('venció.')
+    expect(closeReasonText(request, 'teacher')).toBe('venció.')
+  })
+
   it('CP09_expiredReasonText', () => {
-    expect(closeReasonText({ closeReason: 'EXPIRED', reason: null }, 'student')).toBe(
+    expect(closeReasonText({ closeReason: 'EXPIRED', reason: null, original: absence }, 'student')).toBe(
       'venció. No usaste tu recuperación del mes.',
     )
   })
 
   it('DI153_aRejectionShowsTheTeachersWordsAsTheyAre', () => {
-    expect(closeReasonText({ closeReason: 'REJECTION', reason: '<b>No hay lugar</b>' }, 'student')).toBe(
+    expect(closeReasonText(
+        { closeReason: 'REJECTION', reason: '<b>No hay lugar</b>', original: absence },
+        'student',
+      )).toBe(
       '<b>No hay lugar</b>',
     )
   })
@@ -67,7 +93,7 @@ describe('closeReasonText', () => {
         'WITHDRAWAL',
         'ENROLLMENT_CHANGE',
       ] as const
-    ).map((closeReason) => closeReasonText({ closeReason, reason: null }, 'student'))
+    ).map((closeReason) => closeReasonText({ closeReason, reason: null, original: absence }, 'student'))
     expect(texts).toEqual([
       'se canceló.',
       'se canceló la recuperación.',
@@ -80,7 +106,7 @@ describe('closeReasonText', () => {
   })
 
   it('RF16_noReasonWhileTheRequestIsOpen', () => {
-    expect(closeReasonText({ closeReason: null, reason: null }, 'student')).toBeNull()
+    expect(closeReasonText({ closeReason: null, reason: null, original: absence }, 'student')).toBeNull()
   })
 })
 
@@ -153,6 +179,7 @@ describe('arrearsText', () => {
 
 describe('candidateUnavailableReason', () => {
   const base = {
+    kind: 'ABSENCE' as const,
     entitlementMonth: '2026-10',
     entitlementStatus: 'AVAILABLE' as const,
     requestableFrom: '2026-10-30',
@@ -181,6 +208,58 @@ describe('candidateUnavailableReason', () => {
     expect(
       candidateUnavailableReason({ ...base, entitlementStatus: 'RESERVED' }, '2026-11-05', 'student'),
     ).toBe('La recuperación de octubre ya está reservada para otra clase.')
+  })
+
+  const exceptional = { ...base, kind: 'EXCEPTIONAL' as const, entitlementMonth: null }
+
+  it('DI217_aReservedExceptionalNamesNoMonth', () => {
+    expect(
+      candidateUnavailableReason({ ...exceptional, entitlementStatus: 'RESERVED' }, '2026-11-05', 'student'),
+    ).toBe('La recuperación de esta clase ya está reservada.')
+  })
+
+  it('DI217_aSpentExceptionalIsNotRecoverable', () => {
+    for (const entitlementStatus of ['CONSUMED', 'EXPIRED'] as const) {
+      expect(candidateUnavailableReason({ ...exceptional, entitlementStatus }, '2026-11-05', 'student')).toBe(
+        'Esa clase no se puede recuperar.',
+      )
+    }
+  })
+
+  it('DI216_anExceptionalFollowsRequestableFrom', () => {
+    expect(
+      candidateUnavailableReason({ ...exceptional, requestableFrom: '2026-11-02' }, '2026-10-29', 'teacher'),
+    ).toBe('Se puede pedir desde el 02/11.')
+    expect(candidateUnavailableReason(exceptional, '2026-11-05', 'student')).toBeUndefined()
+  })
+})
+
+describe('candidateSubtitle', () => {
+  it('DI240_eachKindSaysWhatItIsAndUntilWhen', () => {
+    expect(candidateSubtitle({ kind: 'ABSENCE', requestDeadline: '2027-01-29' })).toBe(
+      'Ausente a recuperar · hasta el 29/01/2027',
+    )
+    expect(candidateSubtitle({ kind: 'EXCEPTIONAL', requestDeadline: '2027-01-15' })).toBe(
+      'Cancelada por cierre del taller · Recuperación excepcional · hasta el 15/01/2027',
+    )
+  })
+})
+
+describe('exceptionalNote', () => {
+  it('DI240_speaksInTheVoiceOfTheReaderAndNamesTheLessonMonth', () => {
+    expect(exceptionalNote('2026-10-15', 'student')).toBe('no usa tu recuperación de octubre')
+    expect(exceptionalNote('2026-10-15', 'teacher')).toBe('no usa su recuperación de octubre')
+  })
+})
+
+describe('originText', () => {
+  it('DI218_pendingAndMyRequestsNameTheKindOfTheOrigin', () => {
+    expect(originText('ABSENCE', 'jue 15 de oct', 'pending')).toBe('Ausencia del jue 15 de oct')
+    expect(originText('EXCEPTIONAL', 'jue 15 de oct', 'pending')).toBe(
+      'Clase cerrada del jue 15 de oct · Recuperación excepcional',
+    )
+    expect(originText('ABSENCE', '15/10', 'myRequests')).toBe('Recuperación del 15/10')
+    expect(originText('EXCEPTIONAL', '15/10', 'myRequests')).toBe('Recuperación excepcional del 15/10')
   })
 })
 

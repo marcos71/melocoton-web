@@ -1,9 +1,11 @@
 import { Link } from 'react-router'
 import type { MakeupCandidate, MakeupTarget } from '../api/makeups'
-import { formatLessonDate, formatLongDate, MONTHS } from '../lib/format'
+import { capitalize, formatLessonDate, formatLongDate, MONTHS } from '../lib/format'
 import {
+  candidateSubtitle,
   candidateUnavailableReason,
   entitlementLabel,
+  exceptionalNote,
   spotsText,
   type RequestBlock,
   type Voice,
@@ -16,13 +18,6 @@ import { Notice } from './Notice'
 import { RadioCardGroup } from './RadioCardGroup'
 
 /** The three views of the request flow (CU-07, wireframe 4); `MakeupRequestFlow` owns the state. */
-
-/** "29/01/2027" from "2027-01-29". */
-function dayMonthYear(date: string): string {
-  const [year = '', month = '', day = ''] = date.split('-')
-  return `${day}/${month}/${year}`
-}
-
 
 type AbsenceStepProps = {
   candidates: MakeupCandidate[]
@@ -50,7 +45,7 @@ export function AbsenceStep({
     return (
       <>
         <p className={styles.empty}>
-          {voice === 'student' ? 'No tenés ausencias para recuperar.' : 'No hay ausencias para recuperar.'}
+          {voice === 'student' ? 'No tenés clases para recuperar.' : 'No hay clases para recuperar.'}
         </p>
         <Link className={styles.secondaryButton} to={calendarPath}>
           Volver al calendario
@@ -61,19 +56,22 @@ export function AbsenceStep({
   const options = candidates.map((candidate) => ({
     value: String(candidate.bookingId),
     label: `${formatLessonDate(candidate.lessonDate)} · ${candidate.startTime}`,
-    subtitle: `Hasta el ${dayMonthYear(candidate.requestDeadline)}`,
+    subtitle: candidateSubtitle(candidate),
     ...optionReason(candidate, today, voice),
   }))
   return (
     <div className={flow.step}>
       {block && <Notice kind="warning" text={block.reason} link={block.link ?? undefined} />}
       <RadioCardGroup
-        legend="Elegí la ausencia"
+        legend="Elegí la clase a recuperar"
         options={options}
         value={chosen ? String(chosen.bookingId) : null}
         onChange={(value) => onChoose(Number(value))}
       />
-      {chosen?.entitlementMonth && (
+      {chosen?.kind === 'EXCEPTIONAL' && (
+        <p className={flow.note}>Recuperación excepcional: {exceptionalNote(chosen.lessonDate, voice)}.</p>
+      )}
+      {chosen?.kind === 'ABSENCE' && chosen.entitlementMonth && (
         <p className={flow.note}>
           Recuperación de {MONTHS[Number(chosen.entitlementMonth.split('-')[1]) - 1]}:{' '}
           {entitlementLabel(chosen.entitlementStatus)}
@@ -87,7 +85,7 @@ export function AbsenceStep({
             Continuar
           </button>
         ) : (
-          <DisabledReason primary label="Continuar" reason="Elegí una ausencia." />
+          <DisabledReason primary label="Continuar" reason="Elegí una clase." />
         )}
       </div>
     </div>
@@ -108,7 +106,7 @@ type TargetStepProps = {
   onShowMore: () => void
   error: string | null
   onContinue: () => void
-  /** Present when there are two or more absences to choose from. */
+  /** Present when there are two or more lessons to choose from. */
   onChangeAbsence: (() => void) | null
   voice: Voice
   calendarPath: string
@@ -175,7 +173,7 @@ export function TargetStep({
         )}
         {onChangeAbsence && (
           <button type="button" className={styles.secondaryButton} onClick={onChangeAbsence}>
-            Cambiar ausencia
+            Cambiar clase
           </button>
         )}
       </div>
@@ -213,6 +211,12 @@ export function ReviewStep({
           <dt>{voice === 'student' ? 'Recuperás' : 'Recupera'}</dt>
           <dd>{formatLessonDate(candidate.lessonDate)}</dd>
         </div>
+        {candidate.kind === 'EXCEPTIONAL' && (
+          <div>
+            <dt>Tipo</dt>
+            <dd>Recuperación excepcional</dd>
+          </div>
+        )}
         <div>
           <dt>Nueva fecha</dt>
           <dd>{formatLessonDate(target.lessonDate)}</dd>
@@ -224,6 +228,9 @@ export function ReviewStep({
           </dd>
         </div>
       </dl>
+      {candidate.kind === 'EXCEPTIONAL' && (
+        <p className={flow.note}>{capitalize(exceptionalNote(candidate.lessonDate, voice))}.</p>
+      )}
       <Notice
         kind="info"
         text={

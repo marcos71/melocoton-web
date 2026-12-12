@@ -40,7 +40,7 @@ const sentRequest = {
   studentId: 1,
   status: 'PENDING',
   createdAt: '2026-11-20T15:00:00Z',
-  original: { bookingId: 7, lessonDate: '2026-11-05' },
+  original: { bookingId: 7, kind: 'ABSENCE', lessonDate: '2026-11-05' },
   target: { slotId: 3, lessonDate: '2026-11-24', startTime: '18:00' },
 }
 
@@ -65,7 +65,7 @@ describe('RequestMakeupScreen', () => {
 
     expect(await screen.findByText('Paso 2 de 3')).toBeInTheDocument()
     expect(await screen.findByRole('radio', { name: /Mar 24 de nov/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cambiar ausencia' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cambiar clase' })).toBeInTheDocument()
   })
 
   it('DI48_startsAtStep2WithASingleCandidate', async () => {
@@ -73,7 +73,7 @@ describe('RequestMakeupScreen', () => {
     renderRequest()
 
     expect(await screen.findByText('Paso 2 de 3')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cambiar ausencia' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cambiar clase' })).not.toBeInTheDocument()
   })
 
   it('RF14_startsAtStep1WithSeveralCandidatesAndNoChoice', async () => {
@@ -82,8 +82,8 @@ describe('RequestMakeupScreen', () => {
 
     expect(await screen.findByText('Paso 1 de 3')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Jue 5 de nov · 18:00/ })).toBeInTheDocument()
-    expect(screen.getAllByText('Hasta el 29/01/2027')).toHaveLength(2)
-    expect(screen.getByText('Elegí una ausencia.')).toBeInTheDocument()
+    expect(screen.getAllByText('Ausente a recuperar · hasta el 29/01/2027')).toHaveLength(2)
+    expect(screen.getByText('Elegí una clase.')).toBeInTheDocument()
   })
 
   it('CP03_sendsTheRequestAndShowsPendiente', async () => {
@@ -181,7 +181,7 @@ describe('RequestMakeupScreen', () => {
     stubApi({ ...routes, [CANDIDATES]: () => jsonResponse(200, []) })
     renderRequest()
 
-    expect(await screen.findByText('No tenés ausencias para recuperar.')).toBeInTheDocument()
+    expect(await screen.findByText('No tenés clases para recuperar.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver al calendario' })).toBeInTheDocument()
   })
 
@@ -195,5 +195,118 @@ describe('RequestMakeupScreen', () => {
 
     expect(await screen.findByText('Paso 1 de 3')).toBeInTheDocument()
     expect(screen.getByText('La podés pedir desde mañana.')).toBeInTheDocument()
+  })
+
+  describe('exceptional make-up (RF-63, DI-240)', () => {
+    const exceptional = (bookingId: number, overrides: Record<string, unknown> = {}) =>
+      candidate(bookingId, '2026-10-15', {
+        kind: 'EXCEPTIONAL',
+        entitlementMonth: null,
+        requestDeadline: '2027-01-15',
+        ...overrides,
+      })
+    const mixed = () => jsonResponse(200, [candidate(7, '2026-11-05'), exceptional(9)])
+
+    it('DI240_bothKindsShowTheirOwnSubtitle', async () => {
+      stubApi({ ...routes, [CANDIDATES]: mixed })
+      renderRequest()
+
+      expect(await screen.findByText('Ausente a recuperar · hasta el 29/01/2027')).toBeInTheDocument()
+      expect(
+        screen.getByText('Cancelada por cierre del taller · Recuperación excepcional · hasta el 15/01/2027'),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Elegí la clase a recuperar' })).toBeInTheDocument()
+    })
+
+    it('DI240_choosingTheExceptionalSaysItDoesNotUseTheMonthlyRight', async () => {
+      stubApi({ ...routes, [CANDIDATES]: mixed })
+      renderRequest()
+
+      await userEvent.click(await screen.findByRole('radio', { name: /Jue 15 de oct/ }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Cambiar clase' }))
+      expect(
+        screen.getByText('Recuperación excepcional: no usa tu recuperación de octubre.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/^Recuperación de /)).not.toBeInTheDocument()
+    })
+
+    it('DI217_anAvailableExceptionalIsChoosableEvenWithTheMonthConsumed', async () => {
+      stubApi({
+        ...routes,
+        [CANDIDATES]: () => jsonResponse(200, [candidate(7, '2026-11-05', { entitlementStatus: 'CONSUMED' }), exceptional(9)]),
+      })
+      renderRequest()
+
+      expect(await screen.findByRole('radio', { name: /Jue 15 de oct/ })).not.toHaveAttribute('aria-disabled')
+    })
+
+    it('DI217_aReservedExceptionalShowsItsReasonAndIsDisabled', async () => {
+      stubApi({
+        ...routes,
+        [CANDIDATES]: () =>
+          jsonResponse(200, [candidate(7, '2026-11-05'), exceptional(9, { entitlementStatus: 'RESERVED' })]),
+      })
+      renderRequest()
+
+      expect(await screen.findByText('La recuperación de esta clase ya está reservada.')).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: /Jue 15 de oct/ })).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    it('RF63_sendsAnExceptionalWithoutAKind', async () => {
+      const fetchFn = stubApi({ ...routes, [CANDIDATES]: () => jsonResponse(200, [exceptional(9)]) })
+      renderRequest()
+
+      await userEvent.click(await screen.findByRole('radio', { name: /Mar 24 de nov/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Enviar solicitud' }))
+
+      expect(await screen.findByText(/Solicitud enviada/)).toBeInTheDocument()
+      expect(await requestsTo(fetchFn, SEND)[0]?.json()).toEqual({
+        originalBookingId: 9,
+        targetSlotId: 3,
+        targetDate: '2026-11-24',
+      })
+    })
+
+    it('DI240_theReviewOfAnExceptionalShowsItsKindAndTheNote', async () => {
+      stubApi({ ...routes, [CANDIDATES]: () => jsonResponse(200, [exceptional(9)]) })
+      renderRequest()
+
+      await userEvent.click(await screen.findByRole('radio', { name: /Mar 24 de nov/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+
+      expect(await screen.findByText('Paso 3 de 3')).toBeInTheDocument()
+      expect(screen.getByText('Tipo')).toBeInTheDocument()
+      expect(screen.getByText('Recuperación excepcional')).toBeInTheDocument()
+      expect(screen.getByText('No usa tu recuperación de octubre.')).toBeInTheDocument()
+    })
+
+    it('DI240_theReviewOfAnAbsenceHasNoKindRow', async () => {
+      stubApi({ ...routes, [CANDIDATES]: () => jsonResponse(200, [candidate(7, '2026-11-05')]) })
+      renderRequest()
+
+      await userEvent.click(await screen.findByRole('radio', { name: /Mar 24 de nov/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+
+      expect(await screen.findByText('Paso 3 de 3')).toBeInTheDocument()
+      expect(screen.queryByText('Tipo')).not.toBeInTheDocument()
+    })
+
+    it('RF63_anExpiredExceptionalEndsTheFlowWithTheExceptionalText', async () => {
+      stubApi({
+        ...routes,
+        [CANDIDATES]: () => jsonResponse(200, [exceptional(9)]),
+        [SEND]: () => errorResponse(409, 'absence_expired', 'Venció'),
+      })
+      renderRequest()
+
+      await userEvent.click(await screen.findByRole('radio', { name: /Mar 24 de nov/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Enviar solicitud' }))
+
+      expect(
+        await screen.findByText('Venció el plazo para pedir la recuperación excepcional de esa clase.'),
+      ).toBeInTheDocument()
+    })
   })
 })

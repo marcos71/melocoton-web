@@ -18,7 +18,7 @@ function pendingRequestOf(studentId: number) {
     {
       id: 7,
       createdAt: '2026-11-01T12:00:00Z',
-      original: { bookingId: 5, lessonDate: '2026-10-29' },
+      original: { bookingId: 5, kind: 'ABSENCE', lessonDate: '2026-10-29' },
       target: { slotId: 3, lessonDate: '2026-11-10', startTime: '18:00', endTime: '20:00' },
       paymentStanding: 'UP_TO_DATE',
       student: { id: studentId, name: 'Lucía Pérez' },
@@ -167,5 +167,42 @@ describe('StudentCalendarScreen', () => {
     renderTeacher()
 
     expect(await screen.findByText('Cargando alumno…')).toBeInTheDocument()
+  })
+
+  it('DI215_teacherReadsTheClosedLessonInTheThirdPerson', async () => {
+    stubStudentCalendar({
+      [CALENDAR]: () =>
+        jsonResponse(200, {
+          bookings: [
+            calendarBooking(2, {
+              status: 'CANCELLED',
+              cancellationReason: 'WORKSHOP_CLOSURE',
+              closureReason: 'Feriado puente',
+              requestDeadline: '2027-01-15',
+            }),
+          ],
+        }),
+    })
+    renderTeacher()
+
+    expect(await screen.findByText('Lo que indicó la docente: Feriado puente')).toBeInTheDocument()
+    expect(screen.getByText('Recuperación excepcional: se puede pedir hasta el 15/01/2027')).toBeInTheDocument()
+  })
+
+  it('DI241_teacherSeesTheExceptionalCardInTheThirdPerson', async () => {
+    stubStudentCalendar({
+      [CANDIDATES]: () =>
+        jsonResponse(200, [
+          candidate(9, { kind: 'EXCEPTIONAL', lessonDate: '2026-10-15', entitlementMonth: null }),
+        ]),
+    })
+    renderTeacher()
+
+    expect(await screen.findByRole('heading', { name: 'Clases a recuperar' })).toBeInTheDocument()
+    expect(screen.getByText('No usa su recuperación de octubre.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Pedir recuperación' })).toHaveAttribute(
+      'href',
+      '/students/11/makeup?absence=9',
+    )
   })
 })

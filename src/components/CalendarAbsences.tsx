@@ -3,9 +3,10 @@ import { readErrorText } from '../api/actionErrors'
 import { useMakeupCandidatesQuery, type MakeupCandidate, type Who } from '../api/makeups'
 import { attendanceLabel } from '../lib/attendance'
 import { formatNumericDate } from '../lib/calendarMonth'
-import { formatLessonDate } from '../lib/format'
+import { capitalize, formatLessonDate } from '../lib/format'
 import {
   candidateUnavailableReason,
+  exceptionalNote,
   OFFLINE_REQUEST_REASON,
   requestBlock,
   type Voice,
@@ -36,13 +37,13 @@ type CalendarAbsencesProps = {
 
 const TEXTS = {
   student: {
-    loading: 'Cargando tus ausencias…',
-    error: 'No pudimos cargar tus ausencias',
+    loading: 'Cargando tus clases a recuperar…',
+    error: 'No pudimos cargar tus clases a recuperar',
     deadline: (date: string) => `Podés pedirla hasta el ${date}`,
   },
   teacher: {
-    loading: 'Cargando las ausencias…',
-    error: 'No pudimos cargar las ausencias',
+    loading: 'Cargando las clases a recuperar…',
+    error: 'No pudimos cargar las clases a recuperar',
     deadline: (date: string) => `Se puede pedir hasta el ${date}`,
   },
 }
@@ -71,7 +72,7 @@ function absenceBlockReason(
   )
 }
 
-/** DI-48: the absences that can still be recovered, above the month. Hidden when there are none. */
+/** DI-48, DI-241: the lessons that can still be recovered, above the month. Hidden when there are none. */
 export function CalendarAbsences(props: CalendarAbsencesProps) {
   const { who, voice, requestPath, blockedReason } = props
   const candidates = useMakeupCandidatesQuery(who)
@@ -82,7 +83,7 @@ export function CalendarAbsences(props: CalendarAbsencesProps) {
   return (
     <section className={styles.section} aria-labelledby="absences-title">
       <h2 id="absences-title" className={styles.sectionTitle}>
-        Ausencias a recuperar
+        Clases a recuperar
       </h2>
       {blockedReason && <p>{blockedReason}</p>}
       {candidates.isPending && <p role="status">{texts.loading}</p>}
@@ -102,8 +103,18 @@ export function CalendarAbsences(props: CalendarAbsencesProps) {
               <li key={candidate.bookingId} className={styles.card}>
                 <div className={styles.cardTop}>
                   <span className={styles.cardTitle}>{formatLessonDate(candidate.lessonDate)}</span>
-                  <StatusBadge>{attendanceLabel('ABSENT_RECOVERABLE')}</StatusBadge>
+                  <StatusBadge>
+                    {attendanceLabel(candidate.kind === 'EXCEPTIONAL' ? 'CANCELLED' : 'ABSENT_RECOVERABLE')}
+                  </StatusBadge>
                 </div>
+                {candidate.kind === 'EXCEPTIONAL' && (
+                  <>
+                    <p className={styles.muted}>Recuperación excepcional. Clase cerrada por el taller.</p>
+                    <p className={styles.muted}>
+                      {capitalize(exceptionalNote(candidate.lessonDate, voice))}.
+                    </p>
+                  </>
+                )}
                 <p className={styles.muted}>{texts.deadline(formatNumericDate(candidate.requestDeadline))}</p>
                 {blockedReason ? null : reason === null ? (
                   <Link

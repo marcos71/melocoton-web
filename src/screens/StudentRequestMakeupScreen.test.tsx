@@ -49,7 +49,7 @@ const routes = {
       studentId: 11,
       status: 'PENDING',
       createdAt: '2026-11-20T15:00:00Z',
-      original: { bookingId: 7, lessonDate: '2026-11-05' },
+      original: { bookingId: 7, kind: 'ABSENCE', lessonDate: '2026-11-05' },
       target: { slotId: 3, lessonDate: '2026-11-24', startTime: '18:00' },
     }),
 }
@@ -99,5 +99,73 @@ describe('StudentRequestMakeupScreen', () => {
     expect(await screen.findByText(/Ya tiene una solicitud pendiente: resolvela en Pendientes/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continuar' })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('link', { name: 'Ir a Pendientes' })).toHaveAttribute('href', '/pending')
+  })
+
+  it('DI240_teacherSeesTheExceptionalNoteInHerVoice', async () => {
+    stubApi({
+      ...routes,
+      [CANDIDATES]: () =>
+        jsonResponse(200, [
+          {
+            bookingId: 9,
+            kind: 'EXCEPTIONAL',
+            lessonDate: '2026-10-15',
+            startTime: '18:00',
+            entitlementMonth: null,
+            entitlementStatus: 'AVAILABLE',
+            requestableFrom: '2026-10-16',
+            requestDeadline: '2027-01-15',
+          },
+          {
+            bookingId: 7,
+            kind: 'ABSENCE',
+            lessonDate: '2026-11-05',
+            startTime: '18:00',
+            entitlementMonth: '2026-11',
+            entitlementStatus: 'AVAILABLE',
+            requestableFrom: '2026-11-01',
+            requestDeadline: '2027-01-29',
+          },
+        ]),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/students/11/makeup' })
+
+    await userEvent.click(await screen.findByRole('radio', { name: /Jue 15 de oct/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cambiar clase' }))
+    expect(screen.getByText('Recuperación excepcional: no usa su recuperación de octubre.')).toBeInTheDocument()
+  })
+
+  it('DI240_teacherReviewShowsTheExceptionalKindAndNoteInHerVoice', async () => {
+    stubApi({
+      ...routes,
+      [CANDIDATES]: () =>
+        jsonResponse(200, [
+          {
+            bookingId: 9,
+            kind: 'EXCEPTIONAL',
+            lessonDate: '2026-10-15',
+            startTime: '18:00',
+            entitlementMonth: null,
+            entitlementStatus: 'AVAILABLE',
+            requestableFrom: '2026-10-16',
+            requestDeadline: '2027-01-15',
+          },
+        ]),
+    })
+    renderApp({ role: 'LEAD_TEACHER', path: '/students/11/makeup' })
+
+    await userEvent.click(await screen.findByRole('radio', { name: /Mar 24 de nov/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    expect(await screen.findByText('Tipo')).toBeInTheDocument()
+    expect(screen.getByText('Recuperación excepcional')).toBeInTheDocument()
+    expect(screen.getByText('No usa su recuperación de octubre.')).toBeInTheDocument()
+  })
+
+  it('DI230_teacherSeesTheNewEmptyText', async () => {
+    stubApi({ ...routes, [CANDIDATES]: () => jsonResponse(200, []) })
+    renderApp({ role: 'LEAD_TEACHER', path: '/students/11/makeup' })
+
+    expect(await screen.findByText('No hay clases para recuperar.')).toBeInTheDocument()
   })
 })

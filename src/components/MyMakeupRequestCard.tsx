@@ -9,7 +9,7 @@ import {
   type MakeupRequest,
 } from '../api/makeups'
 import { formatLessonDate, formatLongDate } from '../lib/format'
-import { counterProposalDeadline, requestStatusLabel } from '../lib/makeups'
+import { counterProposalDeadline, originText, requestStatusLabel, type OriginKind } from '../lib/makeups'
 import type { NoticeData } from '../lib/navState'
 import { useNow } from '../lib/useNow'
 import { useOnline } from '../lib/useOnline'
@@ -21,10 +21,40 @@ import { StatusBadge } from './StatusBadge'
 
 type Dialog = 'cancel' | 'accept' | 'reject'
 
-const ACTION_ERRORS = {
-  counter_proposal_expired:
-    'Venció el plazo para responder. La solicitud se canceló sin usar tu recuperación del mes.',
-  status_conflict: 'La solicitud cambió. Mirá su estado actual.',
+/**
+ * What each outcome says about the month's right. An exceptional make-up never uses it (RN-01, RF-63),
+ * so its texts do not mention it (DI-242).
+ */
+const OUTCOME_TEXTS: Record<
+  OriginKind,
+  {
+    expired: string
+    cancelled: string
+    cancelDialog: string
+    targetUnavailable: string
+    rejected: string
+    rejectDialog: string
+  }
+> = {
+  ABSENCE: {
+    expired: 'Venció el plazo para responder. La solicitud se canceló sin usar tu recuperación del mes.',
+    cancelled: 'Solicitud cancelada. No usaste tu recuperación del mes.',
+    cancelDialog: 'No se usa tu recuperación del mes. Podés pedir otra cuando quieras.',
+    targetUnavailable:
+      'Esa fecha ya no está disponible. La clase propuesta ya no se puede usar. La solicitud se canceló y no usaste tu recuperación del mes. Pedí otra desde Calendario.',
+    rejected: 'Solicitud rechazada. No usaste tu recuperación del mes.',
+    rejectDialog:
+      'La solicitud queda Rechazada y no usás tu recuperación del mes. Podés pedir otra desde Calendario.',
+  },
+  EXCEPTIONAL: {
+    expired: 'Venció el plazo para responder. La solicitud se canceló.',
+    cancelled: 'Solicitud cancelada.',
+    cancelDialog: 'Podés pedir otra cuando quieras.',
+    targetUnavailable:
+      'Esa fecha ya no está disponible. La clase propuesta ya no se puede usar. La solicitud se canceló. Pedí otra desde Calendario.',
+    rejected: 'Solicitud rechazada.',
+    rejectDialog: 'La solicitud queda Rechazada. Podés pedir otra desde Calendario.',
+  },
 }
 
 /** "jue 29 de oct" for a sentence. */
@@ -61,6 +91,7 @@ export function MyMakeupRequestCard({ request, onNotice, focusHeading }: CardPro
     counterProposed && request.expiresAt ? counterProposalDeadline(request.expiresAt, now) : null
   const expired = counterProposed && Boolean(request.expiresAt) && deadline === null
   const originalDate = shortDate(request.original.lessonDate)
+  const outcomes = OUTCOME_TEXTS[request.original.kind]
 
   // The client clock says it expired: the server will say the same (RN-19); read it again.
   useEffect(() => {
@@ -84,13 +115,21 @@ export function MyMakeupRequestCard({ request, onNotice, focusHeading }: CardPro
   }
 
   function failed(error: unknown) {
-    done({ kind: 'error', text: actionErrorText(error, { byCode: ACTION_ERRORS }) })
+    done({
+      kind: 'error',
+      text: actionErrorText(error, {
+        byCode: {
+          counter_proposal_expired: outcomes.expired,
+          status_conflict: 'La solicitud cambió. Mirá su estado actual.',
+        },
+      }),
+    })
   }
 
   function confirmCancel() {
     cancel.mutate(request.id, {
       onSuccess: () =>
-        done({ kind: 'success', text: 'Solicitud cancelada. No usaste tu recuperación del mes.' }),
+        done({ kind: 'success', text: outcomes.cancelled }),
       onError: failed,
     })
   }
@@ -107,7 +146,7 @@ export function MyMakeupRequestCard({ request, onNotice, focusHeading }: CardPro
         } else if (result.closeReason === 'TARGET_UNAVAILABLE') {
           done({
             kind: 'error',
-            text: 'Esa fecha ya no está disponible. La clase propuesta ya no se puede usar. La solicitud se canceló y no usaste tu recuperación del mes. Pedí otra desde Calendario.',
+            text: outcomes.targetUnavailable,
             link: { to: '/calendar', label: 'Ir a Calendario' },
           })
         } else {
@@ -121,7 +160,7 @@ export function MyMakeupRequestCard({ request, onNotice, focusHeading }: CardPro
   function confirmReject() {
     reject.mutate(request.id, {
       onSuccess: () =>
-        done({ kind: 'success', text: 'Solicitud rechazada. No usaste tu recuperación del mes.' }),
+        done({ kind: 'success', text: outcomes.rejected }),
       onError: failed,
     })
   }
@@ -129,7 +168,7 @@ export function MyMakeupRequestCard({ request, onNotice, focusHeading }: CardPro
   return (
     <li className={styles.card}>
       <StatusBadge>{requestStatusLabel(request.status)}</StatusBadge>
-      <p className={styles.name}>Recuperación del {originalDate}</p>
+      <p className={styles.name}>{originText(request.original.kind, originalDate, 'myRequests')}</p>
       {counterProposed ? (
         <CounterProposalBody proposed={proposed} deadline={deadline} expired={expired} />
       ) : (
@@ -189,7 +228,7 @@ export function MyMakeupRequestCard({ request, onNotice, focusHeading }: CardPro
       {dialog === 'cancel' && (
         <ConfirmDialog
           title="¿Cancelar la solicitud?"
-          description="No se usa tu recuperación del mes. Podés pedir otra cuando quieras."
+          description={outcomes.cancelDialog}
           confirmLabel="Sí, cancelar"
           pendingLabel="Cancelando…"
           cancelLabel="Volver"
@@ -213,7 +252,7 @@ export function MyMakeupRequestCard({ request, onNotice, focusHeading }: CardPro
       {dialog === 'reject' && (
         <ConfirmDialog
           title="¿Rechazar la fecha propuesta?"
-          description="La solicitud queda Rechazada y no usás tu recuperación del mes. Podés pedir otra desde Calendario."
+          description={outcomes.rejectDialog}
           confirmLabel="Rechazar fecha"
           pendingLabel="Rechazando…"
           cancelLabel="Volver"

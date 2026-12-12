@@ -24,7 +24,8 @@ function parts(date: string): { year: number; month: number; day: number; isoWee
   return { year, month, day, isoWeekday: weekday === 0 ? 7 : weekday }
 }
 
-function capitalize(text: string): string {
+/** Upper-cases the first letter of a text. */
+export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 

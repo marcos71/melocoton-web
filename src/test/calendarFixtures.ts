@@ -19,6 +19,17 @@ export const scheduledMakeup = calendarBooking(20, {
   status: 'SCHEDULED',
   originalBookingId: 5,
   originalLessonDate: '2026-10-29',
+  originalKind: 'ABSENCE',
+})
+
+/** A make-up of a lesson the workshop closed (RF-63, DI-202): the exceptional make-up, not the month's right. */
+export const scheduledExceptionalMakeup = calendarBooking(20, {
+  lessonDate: '2026-11-10',
+  type: 'MAKEUP',
+  status: 'SCHEDULED',
+  originalBookingId: 5,
+  originalLessonDate: '2026-10-15',
+  originalKind: 'EXCEPTIONAL',
 })
 
 export function candidate(bookingId: number, overrides: Record<string, unknown> = {}) {

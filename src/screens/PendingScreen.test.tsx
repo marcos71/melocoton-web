@@ -22,7 +22,7 @@ function request(id: number, name: string, standing: 'UP_TO_DATE' | 'IN_ARREARS'
     id,
     createdAt: '2026-10-30T15:00:00Z',
     student: { id, name },
-    original: { bookingId: 100 + id, lessonDate: '2026-10-22' },
+    original: { bookingId: 100 + id, kind: 'ABSENCE', lessonDate: '2026-10-22' },
     target: { slotId: 3, lessonDate: '2026-11-12', startTime: '10:00', endTime: '12:00' },
     paymentStanding: standing,
   }
@@ -76,6 +76,21 @@ describe('PendingScreen: make-up requests (T-d)', () => {
     // The group goes above "Asistencia sin marcar".
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(headings).toEqual(['Solicitudes de recuperación (2)', 'Solicitudes de baja (0)', 'Asistencia sin marcar (0)'])
+  })
+
+  it('DI218_anExceptionalRequestNamesTheClosedLessonAndItsKind', async () => {
+    const exceptional = {
+      ...request(1, 'Ana Gil'),
+      original: { bookingId: 101, kind: 'EXCEPTIONAL', lessonDate: '2026-10-22' },
+    }
+    stubApi({ [PENDING]: () => jsonResponse(200, pendingBody([], [exceptional, request(2, 'Zoe Paz')])) })
+    renderApp({ role: 'LEAD_TEACHER', path: '/pending' })
+
+    const group = await requestsGroup()
+    const [first, second] = within(group).getAllByRole('listitem')
+    expect(first).toHaveTextContent('Clase cerrada del Jue 22 de oct · Recuperación excepcional')
+    expect(first).not.toHaveTextContent('Ausencia del')
+    expect(second).toHaveTextContent('Ausencia del Jue 22 de oct')
   })
 
   it('DI154_assistantTeacherDoesNotSeeTheRequestsGroup', async () => {

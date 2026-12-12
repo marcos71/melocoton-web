@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { onlineManager } from '@tanstack/react-query'
-import { calendarBooking, candidate, cancelled, entitlements, scheduledMakeup } from '../test/calendarFixtures'
+import { calendarBooking, candidate, cancelled, entitlements, scheduledExceptionalMakeup, scheduledMakeup } from '../test/calendarFixtures'
 import { errorResponse, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
 
 const CALENDAR = 'GET /api/v1/students/me/calendar'
@@ -33,7 +33,7 @@ function openRequest(status = 'PENDING') {
     status,
     studentId: 1,
     createdAt: '2026-11-01T12:00:00Z',
-    original: { bookingId: 5, lessonDate: '2026-10-29' },
+    original: { bookingId: 5, kind: 'ABSENCE', lessonDate: '2026-10-29' },
     target: { slotId: 3, lessonDate: '2026-11-10', startTime: '18:00', endTime: '20:00' },
   }
 }
@@ -109,7 +109,7 @@ describe('CalendarScreen', () => {
     stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5)]) })
     renderCalendar()
 
-    const absences = await screen.findByRole('heading', { name: 'Ausencias a recuperar' })
+    const absences = await screen.findByRole('heading', { name: 'Clases a recuperar' })
     const month = await screen.findByRole('heading', { name: 'Clases de noviembre' })
     expect(absences.compareDocumentPosition(month) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const card = screen.getByText('Jue 29 de oct').closest('li') as HTMLElement
@@ -231,8 +231,8 @@ describe('CalendarScreen', () => {
     renderCalendar()
 
     await screen.findByRole('heading', { name: 'Clases de noviembre' })
-    await waitFor(() => expect(screen.queryByText('Cargando tus ausencias…')).not.toBeInTheDocument())
-    expect(screen.queryByRole('heading', { name: 'Ausencias a recuperar' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Cargando tus clases a recuperar…')).not.toBeInTheDocument())
+    expect(screen.queryByRole('heading', { name: 'Clases a recuperar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Recuperación por mes' })).not.toBeInTheDocument()
   })
 
@@ -302,7 +302,7 @@ describe('CalendarScreen', () => {
     stubCalendar({ [CANDIDATES]: () => errorResponse(500, 'internal', 'Falló.') })
     renderCalendar()
 
-    expect(await screen.findByText(/No pudimos cargar tus ausencias/)).toBeInTheDocument()
+    expect(await screen.findByText(/No pudimos cargar tus clases a recuperar/)).toBeInTheDocument()
     expect(await screen.findByText('Mar 3 · 18:00 a 20:00')).toBeInTheDocument()
   })
 
@@ -365,6 +365,29 @@ describe('CalendarScreen', () => {
       ).toBeInTheDocument()
       expect(bodies).toEqual([{ acceptLateCancellation: true }])
       expect(requestsTo(fetchFn, CANCEL)).toHaveLength(1)
+    })
+
+    it('DI202_cancellingAnExceptionalMakeupSpeaksOfTheExceptionalOnly', async () => {
+      at('2026-11-10T13:00:00Z')
+      stubCalendar({
+        [CALENDAR]: () => jsonResponse(200, { bookings: [calendarBooking(1), scheduledExceptionalMakeup] }),
+        [CANCEL]: () => jsonResponse(200, cancelled(false)),
+      })
+      renderCalendar()
+
+      const dialog = await openDialog()
+      expect(
+        within(dialog).getByText(
+          'Faltan menos de 24 horas: no se te devuelve la recuperación excepcional de la clase del jue 15 de oct. Tu recuperación del mes no cambia.',
+        ),
+      ).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar igual' }))
+
+      expect(
+        await screen.findByText(
+          'Recuperación cancelada. No se devolvió la recuperación excepcional de la clase del jue 15 de oct.',
+        ),
+      ).toBeInTheDocument()
     })
 
     it('DI22_a409TurnsTheDialogLateAndResendsWithTheFlag', async () => {
@@ -462,6 +485,107 @@ describe('CalendarScreen', () => {
 
       expect(await screen.findByText('Algo falló en la API. Probá de nuevo en un rato.')).toBeInTheDocument()
       expect(requestsTo(fetchFn, CANCEL)).toHaveLength(1)
+    })
+  })
+
+  describe('closed lessons and exceptional make-ups (DI-215, DI-241)', () => {
+    const exceptional = (overrides: Record<string, unknown> = {}) =>
+      candidate(9, {
+        kind: 'EXCEPTIONAL',
+        lessonDate: '2026-10-15',
+        entitlementMonth: null,
+        requestDeadline: '2027-01-15',
+        ...overrides,
+      })
+
+    function stubClosed(booking: Record<string, unknown>) {
+      stubCalendar({ [CALENDAR]: () => jsonResponse(200, { bookings: [booking] }) })
+    }
+
+    it('DI215_aClosedLessonShowsTheReasonAndTheTeachersText', async () => {
+      stubClosed(
+        calendarBooking(2, { status: 'CANCELLED', cancellationReason: 'WORKSHOP_CLOSURE', closureReason: 'Feriado puente' }),
+      )
+      renderCalendar()
+
+      expect(await screen.findByText('Motivo: Cierre del taller')).toBeInTheDocument()
+      expect(screen.getByText('Lo que indicó la docente: Feriado puente')).toBeInTheDocument()
+    })
+
+    it('DI215_aClosedLessonWithAnAvailableExceptionalShowsItsDeadline', async () => {
+      stubClosed(
+        calendarBooking(2, {
+          status: 'CANCELLED',
+          cancellationReason: 'WORKSHOP_CLOSURE',
+          requestDeadline: '2027-01-15',
+        }),
+      )
+      renderCalendar()
+
+      expect(
+        await screen.findByText('Recuperación excepcional: podés pedirla hasta el 15/01/2027'),
+      ).toBeInTheDocument()
+    })
+
+    it('DI215_aBlankClosureReasonAddsNoLine', async () => {
+      stubClosed(
+        calendarBooking(2, { status: 'CANCELLED', cancellationReason: 'WORKSHOP_CLOSURE', closureReason: '   ' }),
+      )
+      renderCalendar()
+
+      expect(await screen.findByText('Motivo: Cierre del taller')).toBeInTheDocument()
+      expect(screen.queryByText(/Lo que indicó la docente/)).not.toBeInTheDocument()
+    })
+
+    it('DI215_aMadeUpClosedLessonKeepsItsReason', async () => {
+      stubClosed(calendarBooking(2, { status: 'MADE_UP', cancellationReason: 'WORKSHOP_CLOSURE' }))
+      renderCalendar()
+
+      expect(await screen.findByText('Recuperada')).toBeInTheDocument()
+      expect(screen.getByText('Motivo: Cierre del taller')).toBeInTheDocument()
+    })
+
+    it('DI241_anExceptionalCandidateIsACancelledCardThatDoesNotUseTheMonth', async () => {
+      stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [exceptional()]) })
+      renderCalendar()
+
+      const card = (await screen.findByText('Jue 15 de oct')).closest('li') as HTMLElement
+      expect(within(card).getByText('Cancelada')).toBeInTheDocument()
+      expect(within(card).getByText('Recuperación excepcional. Clase cerrada por el taller.')).toBeInTheDocument()
+      expect(within(card).getByText('No usa tu recuperación de octubre.')).toBeInTheDocument()
+      expect(within(card).queryByText('Ausente a recuperar')).not.toBeInTheDocument()
+      expect(within(card).getByRole('link', { name: 'Pedir recuperación' })).toHaveAttribute(
+        'href',
+        '/calendar/makeup?absence=9',
+      )
+    })
+
+    it('DI241_aReservedExceptionalIsInactiveWithItsReasonAndKeepsTheDeadline', async () => {
+      stubCalendar({
+        [CANDIDATES]: () => jsonResponse(200, [exceptional({ entitlementStatus: 'RESERVED' })]),
+      })
+      renderCalendar()
+
+      const card = (await screen.findByText('Jue 15 de oct')).closest('li') as HTMLElement
+      expect(within(card).getByText('La recuperación de esta clase ya está reservada.')).toBeInTheDocument()
+      expect(within(card).getByText('Podés pedirla hasta el 15/01/2027')).toBeInTheDocument()
+      expect(within(card).getByRole('button', { name: 'Pedir recuperación' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+    })
+
+    it('DI241_arrearsDisableAnExceptionalWithTheReason', async () => {
+      stubCalendar({
+        [CANDIDATES]: () => jsonResponse(200, [exceptional()]),
+        [PAYMENTS]: () => jsonResponse(200, inArrears),
+      })
+      renderCalendar()
+
+      expect(
+        await screen.findByText('Adeudás octubre 2026. Cuando la docente registre tu pago vas a poder pedirla.'),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Pedir recuperación' })).toHaveAttribute('aria-disabled', 'true')
     })
   })
 })

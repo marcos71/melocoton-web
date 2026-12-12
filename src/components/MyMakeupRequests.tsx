@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { readErrorText } from '../api/actionErrors'
 import { useMyMakeupRequestsQuery, type MakeupRequest } from '../api/makeups'
 import { formatLessonDate } from '../lib/format'
-import { closeReasonText, openRequest, requestStatusLabel } from '../lib/makeups'
+import { closeReasonText, openRequest, originText, requestStatusLabel } from '../lib/makeups'
 import type { NoticeData } from '../lib/navState'
 import { useOnline } from '../lib/useOnline'
 import { MyMakeupRequestCard } from './MyMakeupRequestCard'
@@ -103,7 +103,7 @@ export function MyMakeupRequests() {
                     <li key={request.id} className={styles.card}>
                       <StatusBadge variant="filled">{requestStatusLabel(request.status)}</StatusBadge>
                       <p className={styles.name}>
-                        Recuperación del {shortDate(request.original.lessonDate)}
+                        {originText(request.original.kind, shortDate(request.original.lessonDate), 'myRequests')}
                       </p>
                       {closedLine(request) && <p>{closedLine(request)}</p>}
                     </li>
