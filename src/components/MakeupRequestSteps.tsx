@@ -73,7 +73,7 @@ export function AbsenceStep({
         value={chosen ? String(chosen.bookingId) : null}
         onChange={(value) => onChoose(Number(value))}
       />
-      {chosen && (
+      {chosen?.entitlementMonth && (
         <p className={flow.note}>
           Recuperación de {MONTHS[Number(chosen.entitlementMonth.split('-')[1]) - 1]}:{' '}
           {entitlementLabel(chosen.entitlementStatus)}

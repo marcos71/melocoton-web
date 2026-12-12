@@ -247,6 +247,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/expire-absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Expire the absences whose request window passed (CU-14, RF-60, RN-14, RN-21)
+         * @description Every recoverable absence past its request deadline, with no open request or scheduled make-up, becomes not recoverable. Idempotent: a second run changes nothing.
+         */
+        post: operations["expireAbsences"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/expire-counter-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Expire the counter-proposals that are due (CU-16, RF-48, RN-19, RN-21)
+         * @description Every counter-proposed make-up request past its expiry (the earlier of its time to live and the proposed lesson start) is cancelled as expired. The entitlement is not consumed. Idempotent: a second run changes nothing.
+         */
+        post: operations["expireCounterProposals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/expire-pending-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Expire the pending requests that are due (CU-15, RF-48, RN-19, RN-21)
+         * @description Every pending make-up request whose target lesson has started is cancelled as expired. The entitlement is not consumed. Idempotent: a second run changes nothing.
+         */
+        post: operations["expirePendingRequests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/extend-rolling-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend the rolling window of fixed bookings (RF-64, RN-21, D-35)
+         * @description Creates the fixed bookings that every active monthly student with a fixed slot is missing up to the window end. Idempotent: a second run creates nothing.
+         */
+        post: operations["extendRollingWindow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lessons": {
         parameters: {
             query?: never;
@@ -576,6 +656,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The workshop parameters now in force (CU-20, RF-54) */
+        get: operations["getSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change workshop parameters (CU-20, RF-54, DI-196)
+         * @description At least one parameter. A change applies going forward: nothing already created is recalculated. Each value that really changes is recorded with the previous value, the date and the user; sending the current value changes and records nothing. The time zone cannot be edited (D-18).
+         */
+        patch: operations["updateSettings"];
+        trace?: never;
+    };
     "/api/v1/slots": {
         parameters: {
             query?: never;
@@ -661,6 +762,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/slots/{slotId}/lessons/{lessonDate}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a lesson (CU-19, RF-51, RN-17, D-47, D-48)
+         * @description In one transaction: every scheduled booking of the lesson is cancelled by workshop closure, approved make-ups are returned (the original absence stays recoverable), open requests for the lesson are cancelled, and the drop-in students to warn are returned. It cannot be undone.
+         */
+        post: operations["closeLesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slots/{slotId}/lessons/{lessonDate}/closure-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What closing the lesson would do (CU-19 2, RF-51)
+         * @description The scheduled fixed and make-up bookings, the open requests for the lesson, and the drop-in students with their phones to warn them. It is a preview: the close decides again under its locks. A lesson that cannot be closed has no preview.
+         */
+        get: operations["getLessonClosureImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -697,6 +838,23 @@ export interface paths {
          * @description Only id, name, phone and active. status defaults to ACTIVE; ALL includes inactive students.
          */
         get: operations["listStudentDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The student's own data (CU-21 step 4; D-33) */
+        get: operations["getMyProfile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -745,6 +903,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The home: next lesson, pieces by status and payment standing (CU-21 1-2, 2a; RF-55; DI-203)
+         * @description The next lesson is the student's next scheduled booking that has not started, of any type (DI-221).
+         */
+        get: operations["getMyHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/me/makeup-candidates": {
         parameters: {
             query?: never;
@@ -753,8 +931,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The absences the student can still recover (CU-07 step 1, RF-14)
-         * @description Only absences of a fixed booking whose make-up right is not consumed and whose window has not closed. Empty for a drop-in student.
+         * The absences and closed lessons the student can still recover (CU-07 step 1, RF-13, RF-14, RF-63)
+         * @description Absences of a fixed booking whose make-up right is not consumed and whose window has not closed, and closed lessons with an available exceptional make-up (RF-63). Empty for a drop-in student.
          */
         get: operations["getMyMakeupCandidates"];
         put?: never;
@@ -1140,7 +1318,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The absences a student can still recover (CU-07 step 1, RF-14) */
+        /** The absences and closed lessons a student can still recover (CU-07 step 1, RF-13, RF-14, RF-63) */
         get: operations["getStudentMakeupCandidates"];
         put?: never;
         post?: never;
@@ -1499,6 +1677,8 @@ export interface components {
         CalendarBookingResponse: {
             /** @enum {string|null} */
             cancellationReason?: "STUDENT" | "TEACHER" | "WORKSHOP_CLOSURE" | "WITHDRAWAL" | "ENROLLMENT_CHANGE" | "SLOT_DEACTIVATED" | null;
+            /** @description Why the workshop closed the lesson, as the teacher wrote it; only when cancellationReason is WORKSHOP_CLOSURE (RF-51) */
+            closureReason?: string | null;
             /**
              * @description HH:mm
              * @example 20:00
@@ -1520,7 +1700,7 @@ export interface components {
             originalLessonDate?: string | null;
             /**
              * Format: date
-             * @description Last day to ask for a make-up, inclusive; only when status is ABSENT_RECOVERABLE
+             * @description Last day to ask for a make-up, inclusive; when status is ABSENT_RECOVERABLE, and also for a closed lesson whose exceptional make-up is available
              */
             requestDeadline?: string | null;
             /**
@@ -1570,6 +1750,35 @@ export interface components {
             expectedStatus: "IN_PROGRESS" | "BISQUE_FIRED" | "GLAZED" | "FINISHED";
             /** @enum {string} */
             newStatus: "IN_PROGRESS" | "BISQUE_FIRED" | "GLAZED" | "FINISHED";
+        };
+        CloseLessonRequest: {
+            /** @description Why the workshop does not open, shown to the students; at most 500 characters */
+            reason: string;
+        };
+        CloseLessonResponse: {
+            closure: components["schemas"]["LessonClosureResponse"];
+            /** Format: int32 */
+            dropInBookings: number;
+            /** @description Drop-in students to warn */
+            dropIns: components["schemas"]["ClosureDropInResponse"][];
+            /**
+             * Format: int32
+             * @description Fixed bookings cancelled: the number of exceptional make-ups granted
+             */
+            fixedBookings: number;
+            /** Format: int32 */
+            makeupBookings: number;
+            /**
+             * Format: int32
+             * @description Open make-up requests that were cancelled
+             */
+            makeupRequests: number;
+        };
+        ClosureDropInResponse: {
+            name: string;
+            phone: string;
+            /** Format: int64 */
+            studentId: number;
         };
         ConflictingPiece: {
             /** Format: int64 */
@@ -1789,12 +1998,60 @@ export interface components {
         LateCancellationDetails: {
             requiresConfirmation: boolean;
         };
+        LessonClosureImpactResponse: {
+            /** @description Students with a drop-in booking: the teacher warns them and the payment is untouched */
+            dropIns: components["schemas"]["ClosureDropInResponse"][];
+            /**
+             * @description HH:mm
+             * @example 20:00
+             */
+            endTime: string;
+            /**
+             * Format: int32
+             * @description Scheduled fixed bookings: each one becomes an exceptional make-up
+             */
+            fixedBookings: number;
+            /** Format: date */
+            lessonDate: string;
+            /**
+             * Format: int32
+             * @description Scheduled make-up bookings: they are returned and their absence stays recoverable
+             */
+            makeupBookings: number;
+            /**
+             * Format: int32
+             * @description Open make-up requests that would book this lesson
+             */
+            openRequests: number;
+            /** Format: int64 */
+            slotId: number;
+            /**
+             * @description HH:mm
+             * @example 18:00
+             */
+            startTime: string;
+        };
+        LessonClosureResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            lessonDate: string;
+            reason: string;
+            /** Format: int64 */
+            slotId: number;
+        };
         LessonResponse: {
             /**
              * Format: int32
              * @description The slot's maximum capacity
              */
             capacity: number;
+            /** @description The teacher can close this lesson now (CU-19): it has not started, is not closed and is inside the rolling window */
+            closable: boolean;
+            /** @description The workshop closed this lesson (RF-51): nobody comes that day */
+            closed: boolean;
             /**
              * Format: int32
              * @description ISO day of the week: 1 is Monday, 7 is Sunday
@@ -1845,12 +2102,21 @@ export interface components {
         MakeupCandidateResponse: {
             /** Format: int64 */
             bookingId: number;
-            /** @example 2026-11 */
-            entitlementMonth: string;
-            /** @enum {string} */
+            /**
+             * @description Month of the entitlement the request would use; null for EXCEPTIONAL (RN-01 does not apply)
+             * @example 2026-11
+             */
+            entitlementMonth?: string | null;
+            /**
+             * @description State of the right; for EXCEPTIONAL, the state of the exceptional make-up itself
+             * @enum {string}
+             */
             entitlementStatus: "AVAILABLE" | "RESERVED" | "CONSUMED" | "EXPIRED";
-            /** @enum {string} */
-            kind: "ABSENCE";
+            /**
+             * @description ABSENCE: a fixed absence (RN-01 applies). EXCEPTIONAL: a lesson closed by the workshop (RF-63, D-36)
+             * @enum {string}
+             */
+            kind: "ABSENCE" | "EXCEPTIONAL";
             /** Format: date */
             lessonDate: string;
             /**
@@ -1997,6 +2263,14 @@ export interface components {
             /** @description Pass as cursor to get the next page; null on the last page */
             nextCursor?: string | null;
         };
+        MyProfileResponse: {
+            email: string;
+            /** @enum {string} */
+            enrollmentType: "MONTHLY" | "DROP_IN";
+            fixedSlot?: components["schemas"]["FixedSlotResponse"] | null;
+            name: string;
+            phone: string;
+        };
         MyWithdrawalRequestsResponse: {
             /** @description True when the student is active, monthly, has a fixed slot and no scheduled withdrawal */
             canRequest: boolean;
@@ -2037,6 +2311,11 @@ export interface components {
         OriginalLessonResponse: {
             /** Format: int64 */
             bookingId: number;
+            /**
+             * @description EXCEPTIONAL when the original is a lesson closed by the workshop (RF-63)
+             * @enum {string}
+             */
+            kind: "ABSENCE" | "EXCEPTIONAL";
             /** Format: date */
             lessonDate: string;
         };
@@ -2220,6 +2499,11 @@ export interface components {
         PendingRequestOriginal: {
             /** Format: int64 */
             bookingId: number;
+            /**
+             * @description EXCEPTIONAL when the original is a lesson closed by the workshop (RF-63)
+             * @enum {string}
+             */
+            kind: "ABSENCE" | "EXCEPTIONAL";
             /** Format: date */
             lessonDate: string;
         };
@@ -2261,6 +2545,12 @@ export interface components {
         };
         PieceConflictDetails: {
             pieces: components["schemas"]["ConflictingPiece"][];
+        };
+        PieceCountResponse: {
+            /** Format: int32 */
+            count: number;
+            /** @enum {string} */
+            status: "IN_PROGRESS" | "BISQUE_FIRED" | "GLAZED" | "FINISHED";
         };
         PieceDetailResponse: {
             /** @enum {string|null} */
@@ -2442,6 +2732,18 @@ export interface components {
             newPassword: string;
             token: string;
         };
+        SettingsResponse: {
+            /** Format: int32 */
+            absenceMaxAgeMonths: number;
+            /** Format: int32 */
+            counterProposalTtlHours: number;
+            /** Format: int32 */
+            makeupHorizonDays: number;
+            /** Format: int32 */
+            paymentDueDay: number;
+            /** @description Fixed, read only */
+            timeZone: string;
+        };
         SlotDeactivationImpactResponse: {
             /** @description Drop-in bookings are cancelled too; the payment is untouched (DI-180) */
             dropInBookings: components["schemas"]["AffectedLessonResponse"][];
@@ -2550,6 +2852,19 @@ export interface components {
             id: number;
             name: string;
             phone: string;
+        };
+        StudentHomeResponse: {
+            /** @description Null when the student has no scheduled lesson ahead (CU-21 2a). A closed lesson is never given (DI-199) */
+            nextLesson?: components["schemas"]["UpcomingLessonResponse"] | null;
+            /** @description Months owed, oldest first; empty when up to date or without standing */
+            owedMonths: string[];
+            /**
+             * @description Al día or Adeuda (RN-12). Null only when the student has no monthly span at all, current or closed (DI-111, DI-174)
+             * @enum {string|null}
+             */
+            paymentStanding?: "UP_TO_DATE" | "IN_ARREARS" | null;
+            /** @description Always the four statuses, in lifecycle order, with 0 where there are none; voided pieces are not counted (DI-222) */
+            pieceCounts: components["schemas"]["PieceCountResponse"][];
         };
         StudentItemResponse: {
             active: boolean;
@@ -2763,6 +3078,16 @@ export interface components {
             startTime: string;
             /** @enum {string} */
             type: "FIXED" | "DROP_IN" | "MAKEUP";
+        };
+        UpdateSettingsRequest: {
+            /** Format: int32 */
+            absenceMaxAgeMonths?: number | null;
+            /** Format: int32 */
+            counterProposalTtlHours?: number | null;
+            /** Format: int32 */
+            makeupHorizonDays?: number | null;
+            /** Format: int32 */
+            paymentDueDay?: number | null;
         };
         UpdateSlotRequest: {
             /**
@@ -3490,6 +3815,158 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The run finished; affected is the number of bookings it closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobRunResponse"];
+                };
+            };
+            /** @description not_authenticated: the service token is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description service_busy: the database was busy; the timer runs it again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    expireAbsences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run finished; affected is the number of absences it expired */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobRunResponse"];
+                };
+            };
+            /** @description not_authenticated: the service token is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description service_busy: the database was busy for at least one student; the others were applied and the timer runs it again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    expireCounterProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run finished; affected is the number of requests it expired */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobRunResponse"];
+                };
+            };
+            /** @description not_authenticated: the service token is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description service_busy: the database was busy for at least one student; the others were applied and the timer runs it again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    expirePendingRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run finished; affected is the number of requests it expired */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobRunResponse"];
+                };
+            };
+            /** @description not_authenticated: the service token is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description service_busy: the database was busy for at least one student; the others were applied and the timer runs it again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    extendRollingWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run finished; affected is the number of bookings it created */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4611,6 +5088,95 @@ export interface operations {
             };
         };
     };
+    getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The four parameters and the fixed time zone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettingsResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead teacher */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The parameters now in force */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettingsResponse"];
+                };
+            };
+            /** @description validation_error: nothing to change, a value out of range, or a field that cannot be edited */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description role_not_allowed: only the lead teacher */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: {
@@ -4938,6 +5504,128 @@ export interface operations {
             };
         };
     };
+    closeLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotId: number;
+                lessonDate: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseLessonRequest"];
+            };
+        };
+        responses: {
+            /** @description The closure and what it cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CloseLessonResponse"];
+                };
+            };
+            /** @description validation_error: the reason is blank or too long. invalid_lesson_date: the date is not on the slot's weekday or is after the end of the rolling window */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the slot does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description lesson_already_started, lesson_already_closed, status_conflict: the slot is inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getLessonClosureImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotId: number;
+                lessonDate: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LessonClosureImpactResponse"];
+                };
+            };
+            /** @description invalid_lesson_date: the date is not on the slot's weekday or is after the end of the rolling window */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the slot does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description lesson_already_started, lesson_already_closed, status_conflict: the slot is inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listStudents: {
         parameters: {
             query?: {
@@ -5098,6 +5786,35 @@ export interface operations {
             };
         };
     };
+    getMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Name, email, phone, enrollment type and fixed slot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyProfileResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     cancelMyMakeupBooking: {
         parameters: {
             query?: never;
@@ -5192,6 +5909,35 @@ export interface operations {
             };
         };
     };
+    getMyHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The home */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudentHomeResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getMyMakeupCandidates: {
         parameters: {
             query?: never;
@@ -5201,7 +5947,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The absences, oldest first */
+            /** @description The candidates, oldest lesson first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5319,7 +6065,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. absence_not_recoverable. absence_too_recent. in_arrears: details is InArrearsDetails (DI-23). absence_expired. entitlement_used. open_request_exists. invalid_target. capacity_full: no place left */
+            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. absence_not_recoverable: not a recoverable absence, or an exceptional make-up that is reserved or used. absence_too_recent. in_arrears: details is InArrearsDetails (DI-23). absence_expired. entitlement_used. open_request_exists. invalid_target. capacity_full: no place left */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5551,7 +6297,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. absence_not_recoverable. absence_too_recent. in_arrears: details is InArrearsDetails (DI-23). absence_expired. entitlement_used. open_request_exists */
+            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. absence_not_recoverable: not a recoverable absence, or an exceptional make-up that is reserved or used. absence_too_recent. in_arrears: details is InArrearsDetails (DI-23). absence_expired. entitlement_used. open_request_exists */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6421,7 +7167,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The absences, oldest first */
+            /** @description The candidates, oldest lesson first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6559,7 +7305,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. absence_not_recoverable. absence_too_recent. in_arrears: details is InArrearsDetails (DI-23). absence_expired. entitlement_used. open_request_exists. invalid_target. capacity_full: no place left */
+            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. absence_not_recoverable: not a recoverable absence, or an exceptional make-up that is reserved or used. absence_too_recent. in_arrears: details is InArrearsDetails (DI-23). absence_expired. entitlement_used. open_request_exists. invalid_target. capacity_full: no place left */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6628,7 +7374,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. absence_not_recoverable. absence_too_recent. in_arrears: details is InArrearsDetails (DI-23). absence_expired. entitlement_used. open_request_exists */
+            /** @description enrollment_type_mismatch: the student is not monthly. student_inactive. absence_not_recoverable: not a recoverable absence, or an exceptional make-up that is reserved or used. absence_too_recent. in_arrears: details is InArrearsDetails (DI-23). absence_expired. entitlement_used. open_request_exists */
             409: {
                 headers: {
                     [name: string]: unknown;
