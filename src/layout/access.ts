@@ -6,6 +6,7 @@ export const ADMIN_PATHS = [
   '/admin',
   '/admin/assistant-teachers',
   '/admin/assistant-teachers/new',
+  '/admin/settings',
 ] as const
 
 /**

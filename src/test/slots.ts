@@ -54,6 +54,8 @@ export function apiLesson(
     freeSpots: Math.max(0, 12 - occupancy),
     overbooked: occupancy > 12,
     started: false,
+    closable: false,
+    closed: false,
     ...overrides,
   }
 }

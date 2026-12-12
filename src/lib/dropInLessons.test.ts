@@ -21,6 +21,8 @@ function lesson(overrides: Partial<Lesson> = {}): Lesson {
     freeSpots: 3,
     overbooked: false,
     started: false,
+    closable: false,
+    closed: false,
     ...overrides,
   }
 }

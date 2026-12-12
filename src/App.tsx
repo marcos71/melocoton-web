@@ -53,6 +53,7 @@ import { RecordPaymentScreen } from './screens/RecordPaymentScreen'
 import { RejectMakeupRequestScreen } from './screens/RejectMakeupRequestScreen'
 import { RequestMakeupScreen } from './screens/RequestMakeupScreen'
 import { SetPasswordScreen } from './screens/SetPasswordScreen'
+import { SettingsScreen } from './screens/SettingsScreen'
 import { SlotsScreen } from './screens/SlotsScreen'
 import { StudentCalendarScreen } from './screens/StudentCalendarScreen'
 import { StudentPaymentsScreen } from './screens/StudentPaymentsScreen'
@@ -71,6 +72,7 @@ const ADMIN_SCREENS: Record<(typeof ADMIN_PATHS)[number], ReactElement> = {
   '/admin': <AdminScreen />,
   '/admin/assistant-teachers': <AssistantTeachersScreen />,
   '/admin/assistant-teachers/new': <NewAssistantTeacherScreen />,
+  '/admin/settings': <SettingsScreen />,
 }
 
 /**

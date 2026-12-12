@@ -95,8 +95,8 @@ export function monthName(month: string): string {
 }
 
 /** Only the month: "octubre" from "2026-10". */
-function monthOnly(month: string): string {
-  return MONTHS[Number(month.split('-')[1]) - 1] ?? ''
+function monthOnly(month: string | null | undefined): string {
+  return MONTHS[Number((month ?? '').split('-')[1]) - 1] ?? ''
 }
 
 /** The month (yyyy-MM) of the recovery a lesson counts against. */
