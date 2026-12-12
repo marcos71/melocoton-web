@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import type { components } from '../api/schema'
 import { formatLessonDate } from '../lib/format'
-import { requestedOn } from '../lib/makeups'
+import { originText, requestedOn } from '../lib/makeups'
 import { standingLabel } from '../lib/payments'
 import styles from './Pending.module.css'
 import screenStyles from './Screen.module.css'
@@ -14,7 +14,7 @@ export function PendingMakeupRequestCard({ request }: { request: PendingMakeupRe
   return (
     <li className={styles.row}>
       <h3 className={styles.name}>{student.name}</h3>
-      <p>Ausencia del {formatLessonDate(original.lessonDate)}</p>
+      <p>{originText(original.kind, formatLessonDate(original.lessonDate), 'pending')}</p>
       <p>
         Pide: {formatLessonDate(target.lessonDate)}, {target.startTime} a {target.endTime}
       </p>

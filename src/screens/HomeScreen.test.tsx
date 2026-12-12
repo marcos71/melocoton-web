@@ -26,7 +26,7 @@ function makeupRequest(overrides: Overrides = {}) {
     studentId: 1,
     status: 'PENDING',
     createdAt: '2026-10-30T12:00:00Z',
-    original: { bookingId: 50, lessonDate: '2026-10-29' },
+    original: { bookingId: 50, kind: 'ABSENCE', lessonDate: '2026-10-29' },
     target: { slotId: 3, lessonDate: '2026-11-10', startTime: '18:00' },
     proposed: null,
     expiresAt: null,
@@ -343,5 +343,105 @@ describe('HomeScreen: Mis solicitudes', () => {
 
     expect(await screen.findByText('Sin conexión: conectate para cancelar la solicitud.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancelar solicitud' })).toHaveAttribute('aria-disabled', 'true')
+  })
+})
+
+
+describe('HomeScreen: Mis solicitudes of an exceptional make-up (DI-218, DI-242)', () => {
+  const original = { bookingId: 50, kind: 'EXCEPTIONAL', lessonDate: '2026-10-29' }
+  const exceptional = (overrides: Overrides = {}) => makeupRequest({ original, ...overrides })
+  const exceptionalCounter = (overrides: Overrides = {}) => counterProposed({ original, ...overrides })
+
+  it('DI218_theTitleNamesTheExceptionalMakeup', async () => {
+    stubApi({ [WITHDRAWALS]: noWithdrawals, [LIST]: () => jsonResponse(200, [exceptional()]) })
+    renderApp({ role: 'STUDENT', path: '/home' })
+
+    expect(await screen.findByText('Recuperación excepcional del jue 29 de oct')).toBeInTheDocument()
+  })
+
+  it('DI242_cancellingSaysNothingAboutTheMonthlyRight', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals,
+      [LIST]: () => jsonResponse(200, [exceptional()]),
+      [CANCEL]: () => jsonResponse(200, exceptional({ status: 'CANCELLED', closeReason: 'CANCELLATION' })),
+    })
+    renderApp({ role: 'STUDENT', path: '/home' })
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar solicitud' }))
+    const dialog = screen.getByRole('alertdialog', { name: '¿Cancelar la solicitud?' })
+    expect(dialog).toHaveTextContent('Podés pedir otra cuando quieras.')
+    expect(dialog).not.toHaveTextContent('recuperación del mes')
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, cancelar' }))
+
+    expect(await screen.findByText('Solicitud cancelada.')).toBeInTheDocument()
+  })
+
+  it('DI242_rejectingTheCounterProposalSaysNothingAboutTheMonthlyRight', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals,
+      [LIST]: () => jsonResponse(200, [exceptionalCounter()]),
+      [REJECT]: () => jsonResponse(200, exceptional({ status: 'REJECTED' })),
+    })
+    renderApp({ role: 'STUDENT', path: '/home' })
+
+    await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
+    const dialog = screen.getByRole('alertdialog', { name: '¿Rechazar la fecha propuesta?' })
+    expect(dialog).toHaveTextContent('La solicitud queda Rechazada. Podés pedir otra desde Calendario.')
+    expect(dialog).not.toHaveTextContent('recuperación del mes')
+    await user.click(within(dialog).getByRole('button', { name: 'Rechazar fecha' }))
+
+    expect(await screen.findByText('Solicitud rechazada.')).toBeInTheDocument()
+  })
+
+  it('DI242_aTargetThatIsNoLongerAvailableSaysNothingAboutTheMonthlyRight', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals,
+      [LIST]: () => jsonResponse(200, [exceptionalCounter()]),
+      [ACCEPT]: () =>
+        jsonResponse(200, exceptionalCounter({ status: 'CANCELLED', closeReason: 'TARGET_UNAVAILABLE' })),
+    })
+    renderApp({ role: 'STUDENT', path: '/home' })
+
+    await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
+    await user.click(screen.getByRole('button', { name: 'Aceptar fecha' }))
+
+    expect(
+      await screen.findByText(
+        'Esa fecha ya no está disponible. La clase propuesta ya no se puede usar. La solicitud se canceló. Pedí otra desde Calendario.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('DI242_anExpiredCounterProposalSaysNothingAboutTheMonthlyRight', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals,
+      [LIST]: () => jsonResponse(200, [exceptionalCounter()]),
+      [ACCEPT]: () => errorResponse(409, 'counter_proposal_expired', 'Venció.'),
+    })
+    renderApp({ role: 'STUDENT', path: '/home' })
+
+    await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
+    await user.click(screen.getByRole('button', { name: 'Aceptar fecha' }))
+
+    expect(
+      await screen.findByText('Venció el plazo para responder. La solicitud se canceló.'),
+    ).toBeInTheDocument()
+  })
+
+  it('DI242_aPreviousExpiredRequestJustSaysItExpired', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      [WITHDRAWALS]: noWithdrawals,
+      [LIST]: () => jsonResponse(200, [exceptional({ id: 8, status: 'CANCELLED', closeReason: 'EXPIRED' })]),
+    })
+    renderApp({ role: 'STUDENT', path: '/home' })
+
+    await user.click(await screen.findByRole('button', { name: 'Anteriores (1)' }))
+    expect(screen.getByText('Recuperación excepcional del jue 29 de oct')).toBeInTheDocument()
+    expect(screen.getByText('Motivo: venció.')).toBeInTheDocument()
   })
 })

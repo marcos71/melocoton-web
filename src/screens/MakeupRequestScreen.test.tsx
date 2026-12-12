@@ -46,6 +46,42 @@ describe('MakeupRequestScreen (resolve)', () => {
     expect(requestsTo(fetchFn, APPROVE)).toHaveLength(1)
   })
 
+  it('DI202_approvingAnExceptionalRequestSaysItDoesNotUseTheMonthlyRight', async () => {
+    stubApi({
+      [DETAIL]: () =>
+        jsonResponse(
+          200,
+          requestDetail({ request: { original: { bookingId: 50, kind: 'EXCEPTIONAL', lessonDate: '2026-10-29' } } }),
+        ),
+      [PENDING]: emptyPendingItems,
+    })
+    renderResolve()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Aprobar' }))
+    expect(screen.getByRole('alertdialog', { name: '¿Aprobar la recuperación?' })).toHaveTextContent(
+      'Reservás lugar a Lucía P. el martes 10 de nov, 18:00. Es una recuperación excepcional: no usa su recuperación del mes. Si se cancela con menos de 24 horas, no se le devuelve.',
+    )
+  })
+
+  it('DI218_theDetailOfAnExceptionalRequestNamesTheClosedLessonAndItsKind', async () => {
+    stubApi({
+      [DETAIL]: () =>
+        jsonResponse(
+          200,
+          requestDetail({ request: { original: { bookingId: 50, kind: 'EXCEPTIONAL', lessonDate: '2026-10-29' } } }),
+        ),
+      [PENDING]: emptyPendingItems,
+    })
+    renderResolve()
+
+    const card = (await screen.findByRole('heading', { name: 'Lucía P.' })).parentElement as HTMLElement
+    expect(within(card).getByText('Clase cerrada por el taller')).toBeInTheDocument()
+    expect(within(card).getByText('Jue 29 de oct')).toBeInTheDocument()
+    expect(within(card).getByText('Tipo')).toBeInTheDocument()
+    expect(within(card).getByText('Recuperación excepcional')).toBeInTheDocument()
+    expect(within(card).queryByText('Ausencia')).not.toBeInTheDocument()
+  })
+
   it('RF16_fullLessonDisablesApproveWithTheReason', async () => {
     stubApi({ [DETAIL]: () => jsonResponse(200, requestDetail({ freeSpots: 0 })), [PENDING]: emptyPendingItems })
     renderResolve()

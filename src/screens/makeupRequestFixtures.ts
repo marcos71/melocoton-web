@@ -17,7 +17,7 @@ export function requestDetail({
       studentId: 4,
       status: 'PENDING',
       createdAt: '2026-11-02T15:00:00Z',
-      original: { bookingId: 50, lessonDate: '2026-10-29' },
+      original: { bookingId: 50, kind: 'ABSENCE', lessonDate: '2026-10-29' },
       target: { slotId: 3, lessonDate: '2026-11-10', startTime: '18:00' },
       proposed: null,
       expiresAt: null,

@@ -38,6 +38,7 @@ const TEXTS = {
     empty: (month: string) => `No tenés clases en ${month}.`,
     noSlot: 'Si todavía no tenés turno, consultá con el taller.',
     deadline: (date: string) => `Podés pedirla hasta el ${date}`,
+    exceptionalDeadline: (date: string) => `Recuperación excepcional: podés pedirla hasta el ${date}`,
   },
   teacher: {
     loading: 'Cargando las clases…',
@@ -45,21 +46,37 @@ const TEXTS = {
     empty: (month: string) => `No tiene clases en ${month}.`,
     noSlot: null,
     deadline: (date: string) => `Se puede pedir hasta el ${date}`,
+    exceptionalDeadline: (date: string) => `Recuperación excepcional: se puede pedir hasta el ${date}`,
   },
 }
 
-/** The extra line a booking shows by case (RF-12). */
-function extraLine(booking: CalendarBooking, voice: Voice): string | null {
+/**
+ * The extra lines a booking shows (RF-12, CU-06 4a, DI-215): the deadline of an absence, the lesson a
+ * make-up recovers, why it closed, what the teacher wrote and the deadline of its exceptional make-up.
+ */
+function extraLines(booking: CalendarBooking, voice: Voice): string[] {
+  const texts = TEXTS[voice]
+  const lines: string[] = []
   if (booking.status === 'ABSENT_RECOVERABLE' && booking.requestDeadline) {
-    return TEXTS[voice].deadline(formatNumericDate(booking.requestDeadline))
+    lines.push(texts.deadline(formatNumericDate(booking.requestDeadline)))
   }
   if (booking.type === 'MAKEUP' && booking.originalLessonDate) {
-    return `Recupera la clase del ${formatLessonDate(booking.originalLessonDate).toLowerCase()}`
+    lines.push(`Recupera la clase del ${formatLessonDate(booking.originalLessonDate).toLowerCase()}`)
   }
-  if (booking.status === 'CANCELLED' && booking.cancellationReason) {
-    return `Motivo: ${cancellationReasonLabel(booking.cancellationReason, voice)}`
+  const closed = booking.status === 'CANCELLED' || booking.status === 'MADE_UP'
+  if (closed && booking.cancellationReason) {
+    lines.push(`Motivo: ${cancellationReasonLabel(booking.cancellationReason, voice)}`)
   }
-  return null
+  const teacherText = booking.closureReason?.trim()
+  if (teacherText) lines.push(`Lo que indicó la docente: ${teacherText}`)
+  if (
+    booking.status === 'CANCELLED' &&
+    booking.cancellationReason === 'WORKSHOP_CLOSURE' &&
+    booking.requestDeadline
+  ) {
+    lines.push(texts.exceptionalDeadline(formatNumericDate(booking.requestDeadline)))
+  }
+  return lines
 }
 
 /** CU-06, CU-09: the month's classes, with the cancellation of a make-up that has not started. */
@@ -120,7 +137,7 @@ export function CalendarBookings({ who, voice, month, currentMonth, online, now 
       {calendar.isSuccess && calendar.data.length > 0 && (
         <ul className={styles.list}>
           {calendar.data.map((booking) => {
-            const extra = extraLine(booking, voice)
+            const extra = extraLines(booking, voice)
             const canCancel = booking.type === 'MAKEUP' && booking.status === 'SCHEDULED'
             return (
               <li key={booking.id} className={styles.card}>
@@ -131,7 +148,11 @@ export function CalendarBookings({ who, voice, month, currentMonth, online, now 
                   <StatusBadge>{bookingTypeLabel(booking.type)}</StatusBadge>
                   <AttendanceTag status={booking.status} />
                 </div>
-                {extra && <p className={styles.muted}>{extra}</p>}
+                {extra.map((line, index) => (
+                  <p key={index} className={styles.muted}>
+                    {line}
+                  </p>
+                ))}
                 {canCancel && <div className={styles.cardActionDisabled}>{cancelAction(booking)}</div>}
               </li>
             )
