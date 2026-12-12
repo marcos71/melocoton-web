@@ -43,3 +43,8 @@ export function fichaFromState(state: unknown): string | null {
   const from = (state as StudentNavState | null)?.from
   return typeof from === 'string' && /^\/students\/\d+$/.test(from) ? from : null
 }
+
+/** Whether a screen was opened from Hoy (DI-238): only the exact marker counts, anything else is Turnos. */
+export function openedFromToday(state: unknown): boolean {
+  return (state as StudentNavState | null)?.from === 'today'
+}

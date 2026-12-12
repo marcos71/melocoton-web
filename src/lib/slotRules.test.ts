@@ -95,6 +95,18 @@ describe('nextLessonBySlot', () => {
     expect(next.has(2)).toBe(false)
   })
 
+  it('DI226_aClosedLessonIsSkippedForTheNextOpenOne', () => {
+    const lessons = [apiLesson(2, '2026-11-23', { closed: true }), apiLesson(2, '2026-11-30')]
+
+    expect(nextLessonBySlot(lessons, now).get(2)?.lessonDate).toBe('2026-11-30')
+  })
+
+  it('DI226_aSlotWithEveryLessonClosedHasNoNextOne', () => {
+    const lessons = [apiLesson(2, '2026-11-23', { closed: true }), apiLesson(2, '2026-11-30', { closed: true })]
+
+    expect(nextLessonBySlot(lessons, now).has(2)).toBe(false)
+  })
+
   it('DI62_aSlotWithoutLessonsHasNoNextOne', () => {
     expect(nextLessonBySlot([], now).size).toBe(0)
   })

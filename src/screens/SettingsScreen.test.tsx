@@ -278,6 +278,23 @@ describe('SettingsScreen', () => {
     expect(field(/Días hacia adelante/)).toHaveValue('90')
   })
 
+  it('RF54_aSaveThatNeverLeftTheDeviceDoesNotReadTheParametersAgain', async () => {
+    const fetchFn = settingsApi({
+      [PATCH]: () => {
+        throw new TypeError('Failed to fetch')
+      },
+    })
+    renderSettings()
+    await screen.findByLabelText(/Día de vencimiento/)
+    await type(/Días hacia adelante/, '90')
+
+    await userEvent.click(saveButton())
+
+    expect(await screen.findByText(/No pudimos conectar/)).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(requestsTo(fetchFn, SETTINGS)).toHaveLength(1)
+  })
+
   it('RF54_aServerFailureShowsTheGenericTextAndClosesTheDialog', async () => {
     stubApi({
       ...SHELL,

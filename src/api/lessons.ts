@@ -22,9 +22,11 @@ export function listLessons(range: LessonsRange, client: ApiClient = apiClient):
   return callApi(() => client.GET('/api/v1/lessons', { params: { query: range } }))
 }
 
-export function useLessons(range: LessonsRange) {
+/** `enabled: false` waits for a screen that needs the slot to be chosen first. */
+export function useLessons(range: LessonsRange, { enabled = true }: { enabled?: boolean } = {}) {
   const { from, to, slotId } = range
   return useQuery({
+    enabled,
     queryKey: [...lessonsQueryKey, { from, to, slotId: slotId ?? null }],
     queryFn: () => listLessons({ from, to, ...(slotId === undefined ? {} : { slotId }) }),
   })

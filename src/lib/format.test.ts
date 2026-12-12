@@ -7,7 +7,11 @@ import {
   formatCompactDate,
   formatTodayDate,
   formatLessonDate,
+  formatDayAndMonth,
+  formatDayAndShortMonth,
   formatLongDate,
+  formatLongDateCapitalized,
+  formatShortLessonDate,
   formatSlot,
   formatSlotInSentence,
   formatSlotLower,
@@ -77,5 +81,14 @@ describe('formatCompactDate', () => {
 describe('formatTodayDate', () => {
   it('CU05_writesTheShortWeekdayAndTheLongMonth', () => {
     expect(formatTodayDate('2026-11-05')).toBe('jue 5 de noviembre')
+  })
+})
+
+describe('closure dates', () => {
+  it('CU19_writesTheDateInTheShapesOfTheClosureScreen', () => {
+    expect(formatShortLessonDate('2026-11-19')).toBe('jueves 19/11')
+    expect(formatLongDateCapitalized('2026-11-19')).toBe('Jueves 19 de noviembre')
+    expect(formatDayAndMonth('2026-12-12')).toBe('12 de diciembre')
+    expect(formatDayAndShortMonth('2027-01-01')).toBe('1 ene')
   })
 })

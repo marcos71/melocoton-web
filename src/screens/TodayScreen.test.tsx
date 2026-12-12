@@ -43,7 +43,7 @@ describe('TodayScreen', () => {
       'false',
     )
     // An UPCOMING lesson has nothing to forget yet.
-    expect(screen.getByRole('button', { name: '20:30 a 22:30 · por empezar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '20:30 a 22:30 · sin empezar' })).toBeInTheDocument()
   })
 
   it('CU05_choosingAChipChangesTheLessonAndKeepsItInTheUrl', async () => {
@@ -61,7 +61,7 @@ describe('TodayScreen', () => {
   it('CU05_theChoiceInTheUrlWinsOverTheDefault', async () => {
     await openToday(threeLessons(), 'LEAD_TEACHER', '/today?slot=3')
 
-    expect(await screen.findByRole('button', { name: '20:30 a 22:30 · por empezar' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: '20:30 a 22:30 · sin empezar' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -229,6 +229,60 @@ describe('TodayScreen', () => {
     expect(screen.getByRole('heading', { name: 'Próxima clase' })).toBeInTheDocument()
     expect(screen.getByText('martes 10 de noviembre')).toBeInTheDocument()
     expect(screen.getByText('18:00 a 20:00')).toBeInTheDocument()
+  })
+
+  it('DI233_aClosedLessonShowsItsReasonWithoutStudentsOrMarks', async () => {
+    await openToday(
+      todayBody([
+        todayLesson(1, { phase: 'UPCOMING', closed: true, closureReason: 'Feriado <b>local</b>' }),
+        todayLesson(2, { phase: 'UPCOMING', startTime: '20:30', endTime: '22:30' }),
+      ]),
+      'LEAD_TEACHER',
+      '/today?slot=1',
+    )
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Clase cerrada' })).toBeInTheDocument()
+    expect(screen.getByText('Motivo: Feriado <b>local</b>')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '18:00 a 20:00 · cerrada' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(/Falta registrar/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Presente|Ausente/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Cerrar esta clase' })).not.toBeInTheDocument()
+  })
+
+  it('DI233_withEveryLessonClosedTodayShowsTheNextOne', async () => {
+    await openToday(
+      todayBody([todayLesson(1, { phase: 'UPCOMING', closed: true, closureReason: 'Feriado' })], {
+        nextLesson: { slotId: 4, lessonDate: '2026-11-10', startTime: '18:00', endTime: '20:00' },
+      }),
+      'ASSISTANT_TEACHER',
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Clase cerrada' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Próxima clase' })).toBeInTheDocument()
+    expect(screen.getByText('martes 10 de noviembre')).toBeInTheDocument()
+  })
+
+  it('DI238_theLeadTeacherSeesCerrarEstaClaseOnAnUpcomingLesson', async () => {
+    await openToday(todayBody([todayLesson(2, { phase: 'UPCOMING' })]))
+
+    const link = await screen.findByRole('link', { name: 'Cerrar esta clase' })
+    expect(link).toHaveAttribute('href', '/slots/close-lesson?slot=2&date=2026-11-05')
+  })
+
+  it('DI238_noCerrarEstaClaseOnALessonInProgressOrFinished', async () => {
+    await openToday(threeLessons())
+    await screen.findByRole('button', { name: '18:00 a 20:00 · en curso' })
+    expect(screen.queryByRole('link', { name: 'Cerrar esta clase' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /10:00 a 12:00/ }))
+    expect(screen.queryByRole('link', { name: 'Cerrar esta clase' })).not.toBeInTheDocument()
+  })
+
+  it('DI238_theAssistantTeacherNeverSeesCerrarEstaClase', async () => {
+    await openToday(todayBody([todayLesson(2, { phase: 'UPCOMING' })]), 'ASSISTANT_TEACHER')
+
+    await screen.findByText('Falta registrar: 1 de 1')
+    expect(screen.queryByRole('link', { name: 'Cerrar esta clase' })).not.toBeInTheDocument()
   })
 
   it('CU05_noLessonsAndNoNextOneSaysThereAreNoActiveSlots', async () => {

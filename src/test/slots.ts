@@ -40,6 +40,7 @@ export function apiLesson(
     occupancy: number
     overbooked: boolean
     started: boolean
+    closed: boolean
   }> = {},
 ) {
   const occupancy = overrides.occupancy ?? 9

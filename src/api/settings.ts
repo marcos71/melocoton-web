@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, type ApiClient } from './client'
-import { callApi } from './errors'
+import { callApi, neverArrived } from './errors'
 import type { components } from './schema'
 
 export type Settings = components['schemas']['SettingsResponse']
@@ -29,12 +29,14 @@ export function useUpdateSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: UpdateSettingsRequest) => updateSettings(input),
+    // The parameters feed derived values all over the app: refetch every active query after a save, and
+    // after a failure that may have reached the API (a timeout saves too). Not when it never left the device.
     onSuccess: (response) => {
       queryClient.setQueryData(settingsKey, response)
-    },
-    // Success or failure (a timeout may have saved): the parameters feed derived values all over the app, so refetch every active query.
-    onSettled: () => {
       void queryClient.invalidateQueries()
+    },
+    onError: (error) => {
+      if (!neverArrived(error)) void queryClient.invalidateQueries()
     },
   })
 }

@@ -47,6 +47,7 @@ describe('canUsePath: slots', () => {
     expect(canUsePath('LEAD_TEACHER', '/slots/new')).toBe(true)
     expect(canUsePath('LEAD_TEACHER', '/slots/7/edit')).toBe(true)
     expect(canUsePath('LEAD_TEACHER', '/slots/7/edit?x=1')).toBe(true)
+    expect(canUsePath('LEAD_TEACHER', '/slots/close-lesson?slot=3&date=2026-11-26')).toBe(true)
   })
 
   it('RF06_aSlotPathNeverMatchesOtherShapes', () => {
@@ -59,6 +60,7 @@ describe('canUsePath: slots', () => {
     expect(canUsePath(role, '/slots')).toBe(false)
     expect(canUsePath(role, '/slots/new')).toBe(false)
     expect(canUsePath(role, '/slots/7/edit')).toBe(false)
+    expect(canUsePath(role, '/slots/close-lesson')).toBe(false)
   })
 })
 

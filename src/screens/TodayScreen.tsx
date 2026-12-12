@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { readErrorText } from '../api/actionErrors'
 import { useTodayQuery, type TodayLesson, type TodayResponse } from '../api/today'
+import { useSession } from '../auth/session'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Notice } from '../components/Notice'
 import { QueryError } from '../components/QueryError'
@@ -59,9 +60,11 @@ type LessonViewProps = {
   actions: Actions
   openPieces: number[]
   onTogglePieces: (bookingId: number) => void
+  /** Link to close this lesson (DI-238): only for the lead teacher, before it starts. */
+  closeLink: string | null
 }
 
-function LessonView({ lesson, online, actions, openPieces, onTogglePieces }: LessonViewProps) {
+function LessonView({ lesson, online, actions, openPieces, onTogglePieces, closeLink }: LessonViewProps) {
   return (
     <>
       <div className={styles.summary}>
@@ -91,7 +94,40 @@ function LessonView({ lesson, online, actions, openPieces, onTogglePieces }: Les
           ))}
         </ul>
       )}
+      {closeLink && (
+        <Link className={screenStyles.secondaryButton} to={closeLink} state={{ from: 'today' }}>
+          Cerrar esta clase
+        </Link>
+      )}
     </>
+  )
+}
+
+/** RF-51, DI-233, DI-235: a closed lesson shows why, with no bookings and nothing to do. */
+function ClosedLessonView({ lesson }: { lesson: TodayLesson }) {
+  return (
+    <div className={styles.infoCard}>
+      <h2>Clase cerrada</h2>
+      {lesson.closureReason && <p>Motivo: {lesson.closureReason}</p>}
+    </div>
+  )
+}
+
+function NextLessonCard({ nextLesson }: { nextLesson: TodayResponse['nextLesson'] }) {
+  return (
+    <div className={styles.infoCard}>
+      <h2>Próxima clase</h2>
+      {nextLesson ? (
+        <>
+          <p>{formatLongDate(nextLesson.lessonDate)}</p>
+          <p>
+            {nextLesson.startTime} a {nextLesson.endTime}
+          </p>
+        </>
+      ) : (
+        <p>No hay turnos activos.</p>
+      )}
+    </div>
   )
 }
 
@@ -109,19 +145,7 @@ function NoLessonsToday({ nextLesson }: { nextLesson: TodayResponse['nextLesson'
         <h2>Hoy no hay clases</h2>
         <p>Nadie viene al taller hoy.</p>
       </div>
-      <div className={styles.infoCard}>
-        <h2>Próxima clase</h2>
-        {nextLesson ? (
-          <>
-            <p>{formatLongDate(nextLesson.lessonDate)}</p>
-            <p>
-              {nextLesson.startTime} a {nextLesson.endTime}
-            </p>
-          </>
-        ) : (
-          <p>No hay turnos activos.</p>
-        )}
-      </div>
+      <NextLessonCard nextLesson={nextLesson} />
     </>
   )
 }
@@ -133,6 +157,7 @@ export function TodayScreen() {
   const [params, setParams] = useSearchParams()
   const today = useTodayQuery()
   const actions = useTodayActions()
+  const { user } = useSession()
   // Kept here, by booking, so an open card stays open through the refresh every minute.
   const [openPieces, setOpenPieces] = useState<number[]>([])
 
@@ -141,6 +166,12 @@ export function TodayScreen() {
   const selectedId =
     lessons.find((lesson) => lesson.slotId === requested)?.slotId ?? defaultLessonId(lessons)
   const lesson = lessons.find((candidate) => candidate.slotId === selectedId)
+  const allClosed = lessons.length > 0 && lessons.every((candidate) => candidate.closed)
+  const canClose = user?.role === 'LEAD_TEACHER' && lesson?.phase === 'UPCOMING' && !lesson.closed
+  const closeLink =
+    today.data && lesson && canClose
+      ? `/slots/close-lesson?slot=${lesson.slotId}&date=${today.data.date}`
+      : null
 
   return (
     <section className={styles.page}>
@@ -179,17 +210,23 @@ export function TodayScreen() {
             selectedId={selectedId}
             onSelect={(slotId) => setParams({ slot: String(slotId) }, { replace: true })}
           />
-          <LessonView
-            lesson={lesson}
-            online={online}
-            actions={actions}
-            openPieces={openPieces}
-            onTogglePieces={(bookingId) =>
-              setOpenPieces((open) =>
-                open.includes(bookingId) ? open.filter((id) => id !== bookingId) : [...open, bookingId],
-              )
-            }
-          />
+          {lesson.closed ? (
+            <ClosedLessonView lesson={lesson} />
+          ) : (
+            <LessonView
+              lesson={lesson}
+              online={online}
+              actions={actions}
+              openPieces={openPieces}
+              closeLink={closeLink}
+              onTogglePieces={(bookingId) =>
+                setOpenPieces((open) =>
+                  open.includes(bookingId) ? open.filter((id) => id !== bookingId) : [...open, bookingId],
+                )
+              }
+            />
+          )}
+          {allClosed && today.data?.nextLesson && <NextLessonCard nextLesson={today.data.nextLesson} />}
         </>
       )}
 

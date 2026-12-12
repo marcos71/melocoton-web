@@ -60,6 +60,7 @@ import { StudentPaymentsScreen } from './screens/StudentPaymentsScreen'
 import { StudentProfileScreen } from './screens/StudentProfileScreen'
 import { StudentRequestMakeupScreen } from './screens/StudentRequestMakeupScreen'
 import { StudentsScreen } from './screens/StudentsScreen'
+import { CloseLessonScreen } from './screens/CloseLessonScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { ChangeEnrollmentScreen } from './screens/ChangeEnrollmentScreen'
 import { ReactivateStudentScreen } from './screens/ReactivateStudentScreen'
@@ -94,6 +95,7 @@ const STUDENT_SCREENS: Partial<Record<(typeof STUDENT_PATHS)[number], ReactEleme
 /** Screens of the Turnos tab beyond the list (DI-62): the lead teacher only. */
 const SLOT_SCREENS: Record<(typeof SLOT_PATHS)[number], ReactElement> = {
   '/slots/new': <NewSlotScreen />,
+  '/slots/close-lesson': <CloseLessonScreen />,
   '/slots/:id/edit': <EditSlotScreen />,
   '/slots/:id/deactivate': <DeactivateSlotScreen />,
 }
