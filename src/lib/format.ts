@@ -90,6 +90,29 @@ export function formatLongDate(date: string): string {
   return `${DAYS[isoWeekday - 1]} ${day} de ${MONTHS[month - 1]}`
 }
 
+/** "Jueves 19 de noviembre": the long date at the start of a sentence or a title. */
+export function formatLongDateCapitalized(date: string): string {
+  return capitalize(formatLongDate(date))
+}
+
+/** "12 de diciembre": a day and its month, for a range caption. */
+export function formatDayAndMonth(date: string): string {
+  const { month, day } = parts(date)
+  return `${day} de ${MONTHS[month - 1]}`
+}
+
+/** "12 dic": a day with its short month, where a calendar changes month. */
+export function formatDayAndShortMonth(date: string): string {
+  const { month, day } = parts(date)
+  return `${day} ${SHORT_MONTHS[month - 1]}`
+}
+
+/** "jueves 19/11", for the question of a confirmation. */
+export function formatShortLessonDate(date: string): string {
+  const { month, day, isoWeekday } = parts(date)
+  return `${DAYS[isoWeekday - 1]} ${day}/${month}`
+}
+
 /** "martes 10 de nov", for the sentence of a confirmation. */
 export function formatWeekdayDate(date: string): string {
   const { month, day, isoWeekday } = parts(date)

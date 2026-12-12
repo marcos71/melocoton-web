@@ -40,7 +40,7 @@ export function findOverlap<T extends SlotTime & { id: number }>(
   )
 }
 
-/** Each slot's next lesson that has not started yet, by slot id (DI-62). */
+/** Each slot's next lesson that has not started yet and is not closed, by slot id (DI-62, DI-226). */
 export function nextLessonBySlot(lessons: readonly Lesson[], now: Date): Map<number, Lesson> {
   const next = new Map<number, Lesson>()
   const sorted = [...lessons].sort(
@@ -50,6 +50,7 @@ export function nextLessonBySlot(lessons: readonly Lesson[], now: Date): Map<num
   )
   for (const lesson of sorted) {
     if (next.has(lesson.slotId)) continue
+    if (lesson.closed) continue
     if (lessonStarted(lesson.lessonDate, normalizeTime(lesson.startTime), now)) continue
     next.set(lesson.slotId, lesson)
   }

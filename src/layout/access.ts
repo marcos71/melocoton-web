@@ -27,7 +27,12 @@ export const STUDENT_PATHS = [
 ] as const
 
 /** Routes of the Turnos tab beyond the list (docs/pantallas_turnos.md, 1.2): the lead teacher only. */
-export const SLOT_PATHS = ['/slots/new', '/slots/:id/edit', '/slots/:id/deactivate'] as const
+export const SLOT_PATHS = [
+  '/slots/new',
+  '/slots/close-lesson',
+  '/slots/:id/edit',
+  '/slots/:id/deactivate',
+] as const
 
 /** Routes of the Piezas tab beyond the list: the student's own pieces and the teachers' (docs: DI-78). */
 export const PIECE_PATHS = ['/pieces/new', '/pieces/:id', '/pieces/:id/edit'] as const

@@ -1,0 +1,96 @@
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.caption {
+  margin: 0;
+  font-weight: 700;
+}
+
+.grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0.25rem;
+}
+
+.weekday {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.weekday abbr {
+  text-decoration: none;
+}
+
+.cell {
+  padding: 0;
+  vertical-align: top;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.125rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font-size: 0.6875rem;
+}
+
+/* Not a lesson day: only the number, no border, nothing to press. */
+.off {
+  color: var(--color-text-muted);
+}
+
+/* A lesson that cannot be closed: dotted border and its reason in text, never opacity alone. */
+.inactive {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border: 2px dotted var(--color-border);
+  border-radius: 0.5rem;
+}
+
+.button {
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 2px solid var(--color-ink);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+/* Chosen: inverted and with its word, not only color. */
+.selected {
+  font-weight: 800;
+  color: var(--color-paper);
+  background: var(--color-ink);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

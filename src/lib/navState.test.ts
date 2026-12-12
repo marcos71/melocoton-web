@@ -1,4 +1,4 @@
-import { listFromState, noticeFromState } from './navState'
+import { listFromState, noticeFromState, openedFromToday } from './navState'
 
 describe('navState', () => {
   it('RF04_readsAValidNoticeFromTheRouterState', () => {
@@ -29,5 +29,15 @@ describe('navState', () => {
     expect(listFromState({ from: '/pieces' }, '/pieces')).toBe('/pieces')
     expect(listFromState({ from: '/pieces/3' }, '/pieces')).toBeNull()
     expect(listFromState({ from: '/students?q=a' }, '/pieces')).toBeNull()
+  })
+})
+
+describe('openedFromToday', () => {
+  it('DI238_onlyTheExactMarkerCounts', () => {
+    expect(openedFromToday({ from: 'today' })).toBe(true)
+    expect(openedFromToday({ from: '/today' })).toBe(false)
+    expect(openedFromToday({ from: 3 })).toBe(false)
+    expect(openedFromToday(null)).toBe(false)
+    expect(openedFromToday('today')).toBe(false)
   })
 })

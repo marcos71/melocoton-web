@@ -136,6 +136,40 @@ describe('SlotsScreen: list', () => {
     expect(cardOf('Martes 18:00 a 20:00')).not.toHaveTextContent('Próxima')
   })
 
+  it('DI226_theNextLessonOfACardSkipsTheClosedOnes', async () => {
+    stubApi({
+      [SLOTS]: () => jsonResponse(200, [mondayMorning, thursdayEvening]),
+      [LESSONS]: () =>
+        jsonResponse(200, [
+          apiLesson(2, '2026-11-23', { closed: true }),
+          apiLesson(2, '2026-11-30', { occupancy: 4 }),
+          apiLesson(4, '2026-11-26', { closed: true, startTime: '18:00', endTime: '20:00' }),
+        ]),
+    })
+    renderSlots()
+
+    await screen.findByText('Próxima: Lun 30 de nov · 4 de 12 lugares')
+    expect(cardOf('Jueves 18:00 a 20:00')).not.toHaveTextContent('Próxima')
+  })
+
+  it('DI237_eachCardLinksToCloseALessonOfThatSlot', async () => {
+    stubApi({
+      [SLOTS]: () => jsonResponse(200, [mondayMorning, thursdayEvening]),
+      [LESSONS]: () => jsonResponse(200, []),
+    })
+    renderSlots()
+
+    await screen.findByText('2 turnos')
+    expect(within(cardOf('Jueves 18:00 a 20:00')).getByRole('link', { name: 'Cerrar una clase' })).toHaveAttribute(
+      'href',
+      '/slots/close-lesson?slot=4',
+    )
+    expect(within(cardOf('Lunes 10:00 a 12:00')).getByRole('link', { name: 'Cerrar una clase' })).toHaveAttribute(
+      'href',
+      '/slots/close-lesson?slot=2',
+    )
+  })
+
   it('DI67_readsTheLessonsFromTodayToSevenDaysAhead', async () => {
     const fetchFn = stubApi({
       [SLOTS]: () => jsonResponse(200, [mondayMorning]),

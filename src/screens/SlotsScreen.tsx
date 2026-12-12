@@ -167,6 +167,12 @@ function SlotCard({ slot, next }: { slot: SlotItem; next: Lesson | undefined }) 
       )}
       <Link
         className={`${screenStyles.secondaryButton} ${styles.editButton}`}
+        to={`/slots/close-lesson?slot=${slot.id}`}
+      >
+        Cerrar una clase
+      </Link>
+      <Link
+        className={`${screenStyles.secondaryButton} ${styles.editButton}`}
         to={`/slots/${slot.id}/deactivate`}
       >
         Desactivar turno

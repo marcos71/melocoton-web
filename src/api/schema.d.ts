@@ -2954,6 +2954,10 @@ export interface components {
              * @description The slot's maximum capacity
              */
             capacity: number;
+            /** @description The workshop closed this lesson (RF-51): nobody comes that day */
+            closed: boolean;
+            /** @description Why the workshop closed this lesson (D-47, DI-233); null when not closed */
+            closureReason?: string | null;
             /**
              * @description HH:mm
              * @example 20:00
@@ -3010,9 +3014,9 @@ export interface components {
              * @example 2026-12-03
              */
             date: string;
-            /** @description Every active slot of today's weekday, by start time (DI-102) */
+            /** @description Every active slot of today's weekday by start time, closed ones included and marked (DI-102, DI-233) */
             lessons: components["schemas"]["TodayLessonResponse"][];
-            /** @description Only when there is no lesson today (RF-43); null when there are no active slots */
+            /** @description Only when no lesson is given today: none, or all closed (RF-43, DI-233); null when there are no active slots */
             nextLesson?: components["schemas"]["NextLessonResponse"] | null;
         };
         TokenResponse: {

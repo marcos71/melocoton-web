@@ -38,6 +38,8 @@ export function todayLesson(slotId: number, overrides: Partial<TodayLesson> = {}
     expectedCount: bookings.length,
     pendingAttendanceCount: bookings.length,
     overbooked: false,
+    closed: false,
+    closureReason: null,
     bookings,
     ...overrides,
   }
