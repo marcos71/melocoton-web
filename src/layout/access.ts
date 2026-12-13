@@ -56,8 +56,8 @@ export const MAKEUP_REQUEST_PATHS = [
 /** Resolving withdrawal requests (RF-21, DI-169): the lead teacher only, reached from Pendientes. */
 export const WITHDRAWAL_REQUEST_PATHS = ['/pending/withdrawal-requests/:id'] as const
 
-/** Routes of the student's Inicio beyond the screen itself (CU-10). */
-export const HOME_PATHS = ['/home/withdrawal'] as const
+/** Routes of the student's Inicio beyond the screen itself: the withdrawal request (CU-10) and Mi perfil (CU-21, step 4). */
+export const HOME_PATHS = ['/home/withdrawal', '/home/profile'] as const
 
 /** Screens both teachers reach from the account menu (DI-94): the pending items. */
 export const TEACHER_PATHS = ['/pending'] as const

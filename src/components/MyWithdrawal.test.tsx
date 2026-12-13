@@ -1,7 +1,7 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { onlineManager } from '@tanstack/react-query'
-import { errorResponse, jsonResponse, renderApp, requestsTo, stubApi } from '../test/utils'
+import { errorResponse, jsonResponse, renderApp, requestsTo, stubStudentHome } from '../test/utils'
 import { CANNOT_REQUEST_REASON } from '../lib/withdrawals'
 
 const MAKEUPS = 'GET /api/v1/students/me/makeup-requests'
@@ -15,15 +15,15 @@ const pendingItem = { id: 5, status: 'PENDING', reason: 'Me mudo', createdAt: '2
 const appliedItem = { id: 4, status: 'APPLIED', createdAt: '2026-05-18T15:00:00Z', resolvedAt: '2026-05-19T15:00:00Z' }
 const cancelledItem = { id: 3, status: 'CANCELLED', closeReason: 'CANCELLATION', createdAt: '2026-03-18T15:00:00Z' }
 
-function renderHome() {
-  return renderApp({ role: 'STUDENT', path: '/home' })
+function renderProfile() {
+  return renderApp({ role: 'STUDENT', path: '/home/profile' })
 }
 
 const section = () => screen.findByRole('region', { name: 'Baja del taller' })
 
-describe('MyWithdrawal (Inicio)', () => {
+describe('MyWithdrawal (Mi perfil, DI-246)', () => {
   it('DI187_aScheduledWithdrawalShowsTheBadgeAndTheDatesWithNoAction', async () => {
-    stubApi({
+    stubStudentHome({
       [MAKEUPS]: () => jsonResponse(200, []),
       [LIST]: () =>
         jsonResponse(200, {
@@ -32,7 +32,7 @@ describe('MyWithdrawal (Inicio)', () => {
           withdrawalEffectiveDate: '2026-12-01',
         }),
     })
-    renderHome()
+    renderProfile()
 
     const baja = within(await section())
     expect(await baja.findByText('Baja programada')).toBeInTheDocument()
@@ -50,7 +50,7 @@ describe('MyWithdrawal (Inicio)', () => {
   it('RF20_pendingRequestShowsStatusAndCancel', async () => {
     const user = userEvent.setup()
     let cancelled = false
-    const fetchFn = stubApi({
+    const fetchFn = stubStudentHome({
       [MAKEUPS]: () => jsonResponse(200, []),
       [LIST]: () =>
         jsonResponse(200, {
@@ -62,7 +62,7 @@ describe('MyWithdrawal (Inicio)', () => {
         return jsonResponse(200, { ...pendingItem, status: 'CANCELLED' })
       },
     })
-    renderHome()
+    renderProfile()
 
     const baja = within(await section())
     expect(await baja.findByText('Pendiente')).toBeInTheDocument()
@@ -79,11 +79,11 @@ describe('MyWithdrawal (Inicio)', () => {
 
   it('RF20_cancelAsksConfirmationWithSafeOptionLeft', async () => {
     const user = userEvent.setup()
-    const fetchFn = stubApi({
+    const fetchFn = stubStudentHome({
       [MAKEUPS]: () => jsonResponse(200, []),
       [LIST]: () => jsonResponse(200, { canRequest: false, items: [pendingItem] }),
     })
-    renderHome()
+    renderProfile()
 
     await user.click(await screen.findByRole('button', { name: 'Cancelar la solicitud de baja' }))
 
@@ -96,11 +96,11 @@ describe('MyWithdrawal (Inicio)', () => {
   })
 
   it('DI176_onlyThePendingRequestIsShown', async () => {
-    stubApi({
+    stubStudentHome({
       [MAKEUPS]: () => jsonResponse(200, []),
       [LIST]: () => jsonResponse(200, { canRequest: true, items: [appliedItem, cancelledItem] }),
     })
-    renderHome()
+    renderProfile()
 
     const baja = within(await section())
     expect(await baja.findByRole('link', { name: 'Solicitar baja' })).toHaveAttribute('href', '/home/withdrawal')
@@ -110,11 +110,11 @@ describe('MyWithdrawal (Inicio)', () => {
   })
 
   it('RF20_cannotRequestShowsReason', async () => {
-    stubApi({
+    stubStudentHome({
       [MAKEUPS]: () => jsonResponse(200, []),
       [LIST]: () => jsonResponse(200, { canRequest: false, items: [] }),
     })
-    renderHome()
+    renderProfile()
 
     const button = await within(await section()).findByRole('button', { name: 'Solicitar baja' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
@@ -122,23 +122,23 @@ describe('MyWithdrawal (Inicio)', () => {
   })
 
   it('RF20_loadingAndReadErrorStayInsideTheSection', async () => {
-    stubApi({ [MAKEUPS]: () => jsonResponse(200, []), [LIST]: () => errorResponse(500, 'internal_error', 'x') })
-    renderHome()
+    stubStudentHome({ [MAKEUPS]: () => jsonResponse(200, []), [LIST]: () => errorResponse(500, 'internal_error', 'x') })
+    renderProfile()
 
     const baja = within(await section())
     expect(await baja.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
     expect(baja.getByRole('alert')).toHaveTextContent('Error: No pudimos cargar tu baja')
-    expect(await screen.findByText('No tenés solicitudes abiertas.')).toBeInTheDocument()
+    expect(await screen.findByText('ana@example.com')).toBeInTheDocument()
   })
 
   it('RF20_aCancelConflictShowsTheMessage', async () => {
     const user = userEvent.setup()
-    stubApi({
+    stubStudentHome({
       [MAKEUPS]: () => jsonResponse(200, []),
       [LIST]: () => jsonResponse(200, { canRequest: false, items: [pendingItem] }),
       [CANCEL]: () => errorResponse(409, 'status_conflict', 'La solicitud ya fue resuelta.'),
     })
-    renderHome()
+    renderProfile()
 
     await user.click(await screen.findByRole('button', { name: 'Cancelar la solicitud de baja' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, cancelar' }))
@@ -147,11 +147,11 @@ describe('MyWithdrawal (Inicio)', () => {
   })
 
   it('RF20_offlineDisablesCancel', async () => {
-    stubApi({
+    stubStudentHome({
       [MAKEUPS]: () => jsonResponse(200, []),
       [LIST]: () => jsonResponse(200, { canRequest: false, items: [pendingItem] }),
     })
-    renderHome()
+    renderProfile()
     await screen.findByRole('button', { name: 'Cancelar la solicitud de baja' })
 
     act(() => onlineManager.setOnline(false))
@@ -169,7 +169,7 @@ describe('RequestWithdrawalScreen', () => {
 
   it('RF20_requestSendsTrimmedOptionalReason', async () => {
     const user = userEvent.setup()
-    const fetchFn = stubApi({
+    const fetchFn = stubStudentHome({
       [LIST]: canRequest,
       [REQUEST]: () => jsonResponse(201, pendingItem),
       [MAKEUPS]: () => jsonResponse(200, []),
@@ -182,13 +182,28 @@ describe('RequestWithdrawalScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Solicitar baja' }))
 
     expect(await screen.findByText('Pediste la baja. Mientras esté pendiente, podés cancelarla.')).toBeInTheDocument()
-    expect(screen.getByTestId('location')).toHaveTextContent('/home')
+    expect(screen.getByTestId('location')).toHaveTextContent('/home/profile')
     expect(await requestsTo(fetchFn, REQUEST)[0]?.json()).toEqual({ reason: 'Me mudo' })
+  })
+
+  it('DI246_requestingTheWithdrawalReturnsToMiPerfilWithTheNotice', async () => {
+    const user = userEvent.setup()
+    stubStudentHome({
+      [LIST]: canRequest,
+      [REQUEST]: () => jsonResponse(201, pendingItem),
+    })
+    renderRequest()
+
+    await user.click(await screen.findByRole('button', { name: 'Solicitar baja' }))
+
+    expect(await screen.findByRole('heading', { name: 'Mi perfil', level: 1 })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/home\/profile$/)
+    expect(screen.getByText('Pediste la baja. Mientras esté pendiente, podés cancelarla.')).toBeInTheDocument()
   })
 
   it('RF20_requestWithoutReasonSendsNone', async () => {
     const user = userEvent.setup()
-    const fetchFn = stubApi({
+    const fetchFn = stubStudentHome({
       [LIST]: canRequest,
       [REQUEST]: () => jsonResponse(201, pendingItem),
       [MAKEUPS]: () => jsonResponse(200, []),
@@ -203,7 +218,7 @@ describe('RequestWithdrawalScreen', () => {
 
   it('DI177_reasonOver500IsRejected', async () => {
     const user = userEvent.setup()
-    const fetchFn = stubApi({ [LIST]: canRequest, [REQUEST]: () => jsonResponse(201, pendingItem) })
+    const fetchFn = stubStudentHome({ [LIST]: canRequest, [REQUEST]: () => jsonResponse(201, pendingItem) })
     renderRequest()
 
     await user.click(await screen.findByLabelText('Motivo (opcional)'))
@@ -218,7 +233,7 @@ describe('RequestWithdrawalScreen', () => {
 
   it('RF20_alreadyRequestedReturnsHomeWithInfo', async () => {
     const user = userEvent.setup()
-    stubApi({
+    stubStudentHome({
       [LIST]: canRequest,
       [REQUEST]: () => errorResponse(409, 'withdrawal_already_requested', 'x'),
       [MAKEUPS]: () => jsonResponse(200, []),
@@ -228,12 +243,12 @@ describe('RequestWithdrawalScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Solicitar baja' }))
 
     expect(await screen.findByText('Ya tenías una solicitud de baja pendiente.')).toBeInTheDocument()
-    expect(screen.getByTestId('location')).toHaveTextContent('/home')
+    expect(screen.getByTestId('location')).toHaveTextContent('/home/profile')
   })
 
   it('RF20_otherConflictsShowTheApiMessageInPlace', async () => {
     const user = userEvent.setup()
-    stubApi({
+    stubStudentHome({
       [LIST]: canRequest,
       [REQUEST]: () => errorResponse(409, 'student_inactive', 'Tu cuenta está inactiva.'),
     })
@@ -245,7 +260,7 @@ describe('RequestWithdrawalScreen', () => {
   })
 
   it('RF20_cannotRequestShowsReasonInsteadOfTheForm', async () => {
-    stubApi({ [LIST]: () => jsonResponse(200, { canRequest: false, items: [] }) })
+    stubStudentHome({ [LIST]: () => jsonResponse(200, { canRequest: false, items: [] }) })
     renderRequest()
 
     const button = await screen.findByRole('button', { name: 'Solicitar baja' })
@@ -255,7 +270,7 @@ describe('RequestWithdrawalScreen', () => {
   })
 
   it('RF20_aTeacherCannotOpenTheScreen', async () => {
-    stubApi({
+    stubStudentHome({
       'GET /api/v1/today': () => jsonResponse(200, { items: [] }),
       'GET /api/v1/pending-items': () => jsonResponse(200, { total: 0 }),
     })

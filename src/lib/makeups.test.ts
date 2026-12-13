@@ -6,6 +6,8 @@ import {
   candidateUnavailableReason,
   closeReasonText,
   counterProposalDeadline,
+  countToRecover,
+  showRecoverHint,
   entitlementLabel,
   entitlementMonthOf,
   entitlementsToShow,
@@ -19,6 +21,28 @@ import {
 } from './makeups'
 
 const online = true
+
+describe('showRecoverHint', () => {
+  it('DI248_showRecoverHintNeedsSomethingToRecoverAndNoArrears', () => {
+    expect(showRecoverHint(2, 'UP_TO_DATE')).toBe(true)
+    expect(showRecoverHint(2, undefined)).toBe(true)
+    expect(showRecoverHint(2, 'IN_ARREARS')).toBe(false)
+    expect(showRecoverHint(0, 'UP_TO_DATE')).toBe(false)
+  })
+})
+
+describe('countToRecover', () => {
+  it('DI247_countToRecoverSkipsReservedRecoveries', () => {
+    expect(
+      countToRecover([
+        { kind: 'ABSENCE', entitlementStatus: 'AVAILABLE' },
+        { kind: 'EXCEPTIONAL', entitlementStatus: 'RESERVED' },
+      ]),
+    ).toBe(1)
+    expect(countToRecover([{ kind: 'ABSENCE', entitlementStatus: 'RESERVED' }])).toBe(0)
+    expect(countToRecover([{ kind: 'EXCEPTIONAL', entitlementStatus: 'AVAILABLE' }])).toBe(1)
+  })
+})
 
 describe('make-up labels', () => {
   it('DI147_entitlementLabels', () => {

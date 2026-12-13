@@ -1,4 +1,5 @@
 import type { CalendarBooking, MakeupCandidate, MakeupEntitlement, MakeupRequest } from '../api/makeups'
+import type { StudentHome } from '../api/me'
 import { formatNumericDate, monthOnlyName } from './calendarMonth'
 import { formatLessonDate, MONTHS } from './format'
 import { formatMonthList, formatPeriod } from './payments'
@@ -146,7 +147,7 @@ export function requestBlock(
     hasOpenRequest,
     online,
   }: {
-    standing: 'UP_TO_DATE' | 'IN_ARREARS' | null
+    standing: StudentHome['paymentStanding'] | null
     owedMonths: readonly string[]
     hasOpenRequest: boolean
     online: boolean
@@ -198,6 +199,30 @@ export function candidateUnavailableReason(
     return voice === 'student' ? `La podés pedir desde ${from}.` : `Se puede pedir desde ${from}.`
   }
   return undefined
+}
+
+/**
+ * DI-244, DI-247: how many candidates are still to recover. A candidate whose recovery is already
+ * reserved is not counted, and an exceptional counts only while its own status is AVAILABLE.
+ * One that can only be requested from a later date still counts.
+ */
+export function countToRecover(candidates: Pick<MakeupCandidate, 'kind' | 'entitlementStatus'>[]): number {
+  return candidates.filter((candidate) =>
+    candidate.kind === 'EXCEPTIONAL'
+      ? candidate.entitlementStatus === 'AVAILABLE'
+      : candidate.entitlementStatus !== 'RESERVED',
+  ).length
+}
+
+/**
+ * DI-248: Inicio offers "Recuperar" only when something is left to recover and the student is not in
+ * arrears (the debt banner already says why). The standing comes from the API (RN-12).
+ */
+export function showRecoverHint(
+  recoverable: number,
+  standing: StudentHome['paymentStanding'] | undefined,
+): boolean {
+  return recoverable > 0 && standing !== 'IN_ARREARS'
 }
 
 /** DI-240: what a candidate is and until when it can be requested, under its date. */

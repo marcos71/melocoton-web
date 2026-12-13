@@ -76,3 +76,12 @@ export function studentScheduledText(effectiveDate: string): string {
 /** Why a student cannot ask for the withdrawal (CU-10): only a monthly student with a fixed slot can. */
 export const CANNOT_REQUEST_REASON =
   'Solo un alumno mensual con turno fijo pide la baja. Si querés dejar el taller, avisale a la docente.'
+
+/**
+ * The one line of Inicio about the student's withdrawal (DI-246): a scheduled date comes before a
+ * pending request (DI-187). `null` when there is nothing to say.
+ */
+export function withdrawalSummaryText(scheduledDate: string | null, hasPending: boolean): string | null {
+  if (scheduledDate) return `Baja programada para el ${formatDate(scheduledDate)}`
+  return hasPending ? 'Pediste la baja. Está pendiente.' : null
+}

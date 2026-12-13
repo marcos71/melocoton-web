@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { luciaProfile } from '../test/students'
-import { expectNoScreenCalls, jsonResponse, renderApp, stubApi, stubTeacherHome } from '../test/utils'
+import { expectNoScreenCalls, jsonResponse, renderApp, stubApi, stubStudentHome, stubTeacherHome } from '../test/utils'
 
 const TEACHER_PATHS = [
   ['/pending/makeup-requests/5', 'Resolver solicitud'],
@@ -39,8 +39,7 @@ describe('make-up routes', () => {
   it.each([...TEACHER_PATHS.map(([path]) => path), '/students/11/calendar', '/students/11/makeup'])(
     'RF02_studentCannotOpenATeacherMakeupPath_%s',
     async (path) => {
-      const fetchFn = stubApi({
-        'GET /api/v1/students/me/makeup-requests': () => jsonResponse(200, []),
+      const fetchFn = stubStudentHome({
         'GET /api/v1/students/me/withdrawal-requests': () => jsonResponse(200, { canRequest: false, items: [] }),
       })
       renderApp({ role: 'STUDENT', path })
@@ -48,7 +47,12 @@ describe('make-up routes', () => {
       expect(await screen.findByRole('heading', { name: 'Inicio', level: 1 })).toBeInTheDocument()
       expect(screen.getByTestId('location')).toHaveTextContent('/home')
       // Only Inicio, where the redirect lands, may read; the forbidden screen asked for nothing.
-      expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/makeup-requests', 'GET /api/v1/students/me/withdrawal-requests'])
+      expectNoScreenCalls(fetchFn, [
+        'GET /api/v1/students/me/home',
+        'GET /api/v1/students/me/makeup-requests',
+        'GET /api/v1/students/me/makeup-candidates',
+        'GET /api/v1/students/me/withdrawal-requests',
+      ])
     },
   )
 

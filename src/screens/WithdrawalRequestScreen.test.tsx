@@ -8,6 +8,7 @@ import {
   renderApp,
   requestsTo,
   stubApi,
+  stubStudentHome,
   stubTeacherHome,
 } from '../test/utils'
 import { emptyPendingItems } from './makeupRequestFixtures'
@@ -278,15 +279,19 @@ describe('WithdrawalRequestScreen: scheduled withdrawal (DI-187)', () => {
 
 describe('withdrawal request route', () => {
   it('RF21_aStudentCannotOpenTheScreen', async () => {
-    const fetchFn = stubApi({
-      'GET /api/v1/students/me/makeup-requests': () => jsonResponse(200, []),
+    const fetchFn = stubStudentHome({
       'GET /api/v1/students/me/withdrawal-requests': () => jsonResponse(200, { canRequest: false, items: [] }),
     })
     renderApp({ role: 'STUDENT', path: PATH })
 
     expect(await screen.findByRole('heading', { name: 'Inicio', level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/home')
-    expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/makeup-requests', 'GET /api/v1/students/me/withdrawal-requests'])
+    expectNoScreenCalls(fetchFn, [
+      'GET /api/v1/students/me/home',
+      'GET /api/v1/students/me/makeup-requests',
+      'GET /api/v1/students/me/makeup-candidates',
+      'GET /api/v1/students/me/withdrawal-requests',
+    ])
   })
 
   it('RF21_anAssistantTeacherIsSentHome', async () => {

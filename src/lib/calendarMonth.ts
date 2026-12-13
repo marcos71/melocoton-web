@@ -2,6 +2,14 @@ import { formatLessonDate, MONTHS } from './format'
 import { formatPeriodTitle } from './payments'
 import { addMonths, workshopToday } from './workshopTime'
 
+export const VIEW_PARAM = 'view'
+export const RECOVER_VIEW = 'recuperar'
+
+/** The calendar's recover view (`?view=recuperar`) under the given calendar path. */
+export function recoverViewPath(calendarPath: string): string {
+  return `${calendarPath}?${VIEW_PARAM}=${RECOVER_VIEW}`
+}
+
 /** The month (yyyy-MM) the calendar shows, from `?month=`; anything invalid falls back to this month. */
 export function monthFromParam(param: string | null, now: Date): string {
   return param !== null && /^\d{4}-(0[1-9]|1[0-2])$/.test(param) ? param : workshopToday(now).slice(0, 7)

@@ -1,8 +1,15 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { readErrorText } from '../api/actionErrors'
-import { useMyMakeupRequestsQuery, type MakeupRequest } from '../api/makeups'
+import { useMakeupCandidatesQuery, useMyMakeupRequestsQuery, type MakeupRequest } from '../api/makeups'
+import { useMyHomeQuery } from '../api/me'
+import { recoverViewPath } from '../lib/calendarMonth'
 import { formatLessonDate } from '../lib/format'
-import { closeReasonText, openRequest, originText, requestStatusLabel } from '../lib/makeups'
+import { closeReasonText, countToRecover, openRequest,
+  originText,
+  requestStatusLabel,
+  showRecoverHint,
+} from '../lib/makeups'
 import type { NoticeData } from '../lib/navState'
 import { useOnline } from '../lib/useOnline'
 import { MyMakeupRequestCard } from './MyMakeupRequestCard'
@@ -29,9 +36,15 @@ function closedLine(request: MakeupRequest): string | null {
   return reason ? `Motivo: ${reason}` : null
 }
 
+function recoverableText(count: number): string {
+  return count === 1 ? 'Tenés 1 clase para recuperar' : `Tenés ${count} clases para recuperar`
+}
+
 /** CU-08, RF-44, RF-47, RN-19: the student's make-up requests, the open one first (DI-157). */
 export function MyMakeupRequests() {
   const requests = useMyMakeupRequestsQuery()
+  const candidates = useMakeupCandidatesQuery('me')
+  const home = useMyHomeQuery()
   const online = useOnline()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [notice, setNotice] = useState<NoticeData | null>(null)
@@ -39,6 +52,7 @@ export function MyMakeupRequests() {
 
   const all = requests.data ?? []
   const open = openRequest(all)
+  const recoverable = countToRecover(candidates.data ?? [])
   const previous = all
     .filter((request) => request !== open)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -83,6 +97,16 @@ export function MyMakeupRequests() {
                 focusHeading={() => headingRef.current?.focus()}
               />
             </ul>
+          ) : candidates.isPending || home.isPending ? null : showRecoverHint(
+              recoverable,
+              home.data?.paymentStanding,
+            ) ? (
+            <Link className={screenStyles.linkRow} to={recoverViewPath('/calendar')}>
+              <span>{recoverableText(recoverable)}</span>
+              <strong>
+                Recuperar <span aria-hidden="true">›</span>
+              </strong>
+            </Link>
           ) : (
             <p>No tenés solicitudes abiertas.</p>
           )}

@@ -8,6 +8,7 @@ import {
   useRejectCounterProposal,
   type MakeupRequest,
 } from '../api/makeups'
+import { recoverViewPath } from '../lib/calendarMonth'
 import { formatLessonDate, formatLongDate } from '../lib/format'
 import { counterProposalDeadline, originText, requestStatusLabel, type OriginKind } from '../lib/makeups'
 import type { NoticeData } from '../lib/navState'
@@ -147,7 +148,7 @@ export function MyMakeupRequestCard({ request, onNotice, focusHeading }: CardPro
           done({
             kind: 'error',
             text: outcomes.targetUnavailable,
-            link: { to: '/calendar', label: 'Ir a Calendario' },
+            link: { to: recoverViewPath('/calendar'), label: 'Ir a Calendario' },
           })
         } else {
           done({ kind: 'info', text: 'La solicitud cambió. Mirá su estado actual.' })

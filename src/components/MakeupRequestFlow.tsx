@@ -11,6 +11,7 @@ import {
   type Who,
 } from '../api/makeups'
 import { useBackTarget } from '../layout/backTarget'
+import { recoverViewPath } from '../lib/calendarMonth'
 import {
   candidateUnavailableReason,
   arrearsText,
@@ -45,7 +46,7 @@ type Paths = { calendar: string; requests: string; payments: string; back: strin
 
 function pathsFor(who: Who): Paths {
   return who === 'me'
-    ? { calendar: '/calendar', requests: '/home', payments: '/payments', back: '/calendar' }
+    ? { calendar: '/calendar', requests: '/home', payments: '/payments', back: recoverViewPath('/calendar') }
     : {
         calendar: `/students/${who}/calendar`,
         requests: '/pending',
@@ -66,7 +67,7 @@ function terminalFor(
 ) {
   if (!(error instanceof ApiError)) return null
   const student = voice === 'student'
-  const toCalendar = { to: paths.calendar, label: 'Volver al calendario' }
+  const toCalendar = { to: recoverViewPath(paths.calendar), label: 'Volver al calendario' }
   switch (error.code) {
     case 'in_arrears': {
       const owed = owedMonthsFrom(error)

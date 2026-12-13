@@ -1,4 +1,4 @@
-import { formatDayInMonth, formatNumericDate, monthFromParam, monthOnlyTitle, shiftMonth } from './calendarMonth'
+import { formatDayInMonth, formatNumericDate, monthFromParam, monthOnlyTitle, recoverViewPath, shiftMonth } from './calendarMonth'
 
 const NOW = new Date('2026-11-05T15:00:00Z')
 
@@ -19,5 +19,10 @@ describe('calendarMonth', () => {
     expect(monthOnlyTitle('2026-10')).toBe('Octubre')
     expect(formatNumericDate('2027-01-29')).toBe('29/01/2027')
     expect(formatDayInMonth('2026-11-05')).toBe('Jue 5')
+  })
+
+  it('RF12_theRecoverViewPathAddsTheViewParam', () => {
+    expect(recoverViewPath('/calendar')).toBe('/calendar?view=recuperar')
+    expect(recoverViewPath('/students/7/calendar')).toBe('/students/7/calendar?view=recuperar')
   })
 })

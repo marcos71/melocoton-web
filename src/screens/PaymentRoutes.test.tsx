@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { expectNoScreenCalls, jsonResponse, renderApp, stubApi, stubTeacherHome } from '../test/utils'
+import { expectNoScreenCalls, jsonResponse, renderApp, stubApi, stubStudentHome, stubTeacherHome } from '../test/utils'
 import { luciaProfile } from '../test/students'
 
 /** Every read the payment screens make; each case uses only the ones its screen needs. */
@@ -55,8 +55,7 @@ describe('payment routes', () => {
   it.each(['/payments/new', '/payments/students/11'])(
     'CP22_aStudentTyping_%s_GoesHomeWithoutCallingTheApi',
     async (path) => {
-      const fetchFn = stubApi({
-        'GET /api/v1/students/me/makeup-requests': () => jsonResponse(200, []),
+      const fetchFn = stubStudentHome({
         'GET /api/v1/students/me/withdrawal-requests': () => jsonResponse(200, { canRequest: false, items: [] }),
       })
       renderApp({ role: 'STUDENT', path })
@@ -64,7 +63,12 @@ describe('payment routes', () => {
       expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
       expect(screen.getByTestId('location')).toHaveTextContent('/home')
       // Only what Inicio itself reads: the payment screens were never opened.
-      expectNoScreenCalls(fetchFn, ['GET /api/v1/students/me/makeup-requests', 'GET /api/v1/students/me/withdrawal-requests'])
+      expectNoScreenCalls(fetchFn, [
+        'GET /api/v1/students/me/home',
+        'GET /api/v1/students/me/makeup-requests',
+        'GET /api/v1/students/me/makeup-candidates',
+        'GET /api/v1/students/me/withdrawal-requests',
+      ])
     },
   )
 })

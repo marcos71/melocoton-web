@@ -6,6 +6,7 @@ import { createQueryClient } from '../app/queryClient'
 import { SessionProvider } from '../auth/SessionProvider'
 import type { Role } from '../auth/role'
 import { tokenStore } from '../auth/tokenStore'
+import { myProfile, studentHome } from '../screens/homeFixtures'
 import { todayBody } from '../screens/todayFixtures'
 
 export function jsonResponse(status: number, body: unknown): Response {
@@ -109,7 +110,7 @@ function LocationProbe() {
   )
 }
 
-type RouteHandler = (request: Request) => Response | Promise<Response>
+export type RouteHandler = (request: Request) => Response | Promise<Response>
 
 /**
  * Stubs fetch with one handler per `METHOD /path` (for example
@@ -140,6 +141,22 @@ export function stubTeacherHome() {
         withdrawalRequests: { count: 0, items: [] },
         unrecordedBookings: { count: 0, items: [] },
       }),
+  })
+}
+
+/**
+ * Stubs what the student's Inicio asks for: the home read, the make-up requests and candidates, the profile and the
+ * withdrawal requests (none, and the student may ask for one). `extra` adds or replaces routes.
+ */
+export function stubStudentHome(extra: Record<string, RouteHandler> = {}) {
+  return stubApi({
+    'GET /api/v1/students/me/home': () => jsonResponse(200, studentHome()),
+    'GET /api/v1/students/me/makeup-requests': () => jsonResponse(200, []),
+    'GET /api/v1/students/me/makeup-candidates': () => jsonResponse(200, []),
+    'GET /api/v1/students/me': () => jsonResponse(200, myProfile()),
+    'GET /api/v1/students/me/withdrawal-requests': () =>
+      jsonResponse(200, { canRequest: true, items: [] }),
+    ...extra,
   })
 }
 

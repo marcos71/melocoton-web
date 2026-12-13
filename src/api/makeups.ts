@@ -4,7 +4,7 @@ import { apiClient, type ApiClient } from './client'
 import { ApiError, callApi, neverArrived } from './errors'
 import { lessonsQueryKey } from './lessons'
 import { pendingItemsQueryKey } from './pendingItems'
-import { makeupsKey } from './queryKeys'
+import { makeupsKey, myHomeKey } from './queryKeys'
 import type { components } from './schema'
 import { slotsQueryKey } from './slots'
 import { studentDetailKey } from './students'
@@ -266,11 +266,12 @@ export function useTargetOptionsQuery(id: number) {
 
 /**
  * Occupancy changes Hoy, the lessons and the slots; an approval changes the student's upcoming
- * lessons; the pending items feed the account menu's badge.
+ * lessons and the student's Inicio next lesson; the pending items feed the account menu's badge.
  */
 export function refreshAfterMakeupChange(queryClient: QueryClient, studentId?: number) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: makeupsKey }),
+    queryClient.invalidateQueries({ queryKey: myHomeKey }),
     queryClient.invalidateQueries({ queryKey: pendingItemsQueryKey }),
     queryClient.invalidateQueries({ queryKey: todayQueryKey }),
     queryClient.invalidateQueries({ queryKey: lessonsQueryKey }),

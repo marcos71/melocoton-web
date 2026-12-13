@@ -137,4 +137,10 @@ describe('canUsePath: make-ups', () => {
     expect(canUsePath('LEAD_TEACHER', '/pending/makeup-requests/1/approve')).toBe(false)
     expect(canUsePath('LEAD_TEACHER', '/students/1/calendar/more')).toBe(false)
   })
+
+  it('DI231_onlyTheStudentReachesMyProfile', () => {
+    expect(canUsePath('STUDENT', '/home/profile')).toBe(true)
+    expect(canUsePath('LEAD_TEACHER', '/home/profile')).toBe(false)
+    expect(canUsePath('ASSISTANT_TEACHER', '/home/profile')).toBe(false)
+  })
 })

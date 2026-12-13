@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { MyMakeupRequests } from '../components/MyMakeupRequests'
-import { MyWithdrawal } from '../components/MyWithdrawal'
+import { MyWithdrawalSummary } from '../components/MyWithdrawalSummary'
 import { Notice } from '../components/Notice'
+import { NextLessonSection, PaymentDebtNotice } from '../components/StudentHomeSections'
 import { noticeFromState } from '../lib/navState'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
 import styles from './Screen.module.css'
 
-/** The student's Inicio; for now only "Mis solicitudes" (DI-157): iteration 7 adds the rest around it. */
+/** The student's Inicio (CU-21, DI-244): the debt banner when the student owes, next lesson, requests and a row to Mi perfil while a withdrawal is open, in that order. */
 export function HomeScreen() {
   const headingRef = useHeadingFocus()
   const location = useLocation()
@@ -18,8 +19,10 @@ export function HomeScreen() {
         Inicio
       </h1>
       {notice && <Notice {...notice} onClose={() => setNotice(null)} />}
+      <PaymentDebtNotice />
+      <NextLessonSection />
       <MyMakeupRequests />
-      <MyWithdrawal />
+      <MyWithdrawalSummary />
     </section>
   )
 }

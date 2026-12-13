@@ -13,7 +13,7 @@ import { Notice } from './Notice'
 import { QueryError } from './QueryError'
 import { StatusBadge } from './StatusBadge'
 
-/** CU-10, RF-20, DI-176: the student's "Baja del taller" on Inicio: the pending request, or how to ask for one. */
+/** CU-10, RF-20, DI-176, DI-246: the student's "Baja del taller" on Mi perfil: the pending request, or how to ask for one. */
 export function MyWithdrawal() {
   const requests = useMyWithdrawalRequestsQuery()
   const cancel = useCancelMyWithdrawalRequest()

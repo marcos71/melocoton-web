@@ -1,0 +1,82 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--color-ink);
+  border-radius: 0.5rem;
+}
+
+.card p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.skeleton {
+  height: 4rem;
+  background: var(--color-surface-muted);
+  border: 2px dashed var(--color-border);
+  border-radius: 0.5rem;
+}
+
+.date {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.fullWidth {
+  align-self: stretch;
+}
+
+.debt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  color: var(--color-paper);
+  background: var(--color-ink);
+  border-radius: 0.5rem;
+}
+
+.debt h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.debt p {
+  margin: 0;
+}
+
+.debtButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-height: 2.75rem;
+  color: var(--color-ink);
+  font-weight: 700;
+  text-decoration: none;
+  background: var(--color-paper);
+  border: 2px solid var(--color-paper);
+  border-radius: 0.5rem;
+}
+
+/* The global ring is black: invisible on the black banner. */
+.debtButton:focus-visible {
+  outline-color: var(--color-paper);
+}

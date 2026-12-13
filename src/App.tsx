@@ -39,6 +39,7 @@ import { MakeupRequestScreen } from './screens/MakeupRequestScreen'
 import { MyPaymentsScreen } from './screens/MyPaymentsScreen'
 import { MyPieceScreen } from './screens/MyPieceScreen'
 import { MyPiecesScreen } from './screens/MyPiecesScreen'
+import { MyProfileScreen } from './screens/MyProfileScreen'
 import { NewAssistantTeacherScreen } from './screens/NewAssistantTeacherScreen'
 import { NewMyPieceScreen } from './screens/NewMyPieceScreen'
 import { NewPieceScreen } from './screens/NewPieceScreen'
@@ -131,9 +132,10 @@ const CALENDAR_SCREENS: Record<(typeof CALENDAR_PATHS)[number], ReactElement> = 
   '/calendar/makeup': <RequestMakeupScreen />,
 }
 
-/** The student asks for the withdrawal from Inicio (CU-10). */
+/** The student asks for the withdrawal (CU-10) and reads their data (CU-21) from Inicio. */
 const HOME_SCREENS: Record<(typeof HOME_PATHS)[number], ReactElement> = {
   '/home/withdrawal': <RequestWithdrawalScreen />,
+  '/home/profile': <MyProfileScreen />,
 }
 
 /** The lead teacher resolves the requests listed in Pendientes (RF-16, RF-57). */

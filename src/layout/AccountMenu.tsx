@@ -6,7 +6,7 @@ import { useSession } from '../auth/session'
 import styles from './AccountMenu.module.css'
 
 /**
- * The person's name in the app bar; opens a panel with their role, settings
+ * The person's name in the app bar; opens a panel with their role, Mi perfil (student only), settings
  * (lead teacher only), the connection check and logout. A disclosure, not a
  * role="menu": it holds a few ordinary links and a button.
  */
@@ -54,6 +54,11 @@ export function AccountMenu() {
       </button>
       <div id={panelId} className={styles.panel} hidden={!open}>
         <p className={styles.role}>{ROLE_LABELS[user.role]}</p>
+        {user.role === 'STUDENT' && (
+          <Link className={styles.item} to="/home/profile" onClick={() => setOpen(false)}>
+            Mi perfil
+          </Link>
+        )}
         {isTeacher && (
           <Link className={styles.item} to="/pending" onClick={() => setOpen(false)}>
             {pending.data ? `Pendientes (${pending.data.total})` : 'Pendientes'}

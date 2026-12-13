@@ -72,7 +72,7 @@ function absenceBlockReason(
   )
 }
 
-/** DI-48, DI-241: the lessons that can still be recovered, above the month. Hidden when there are none. */
+/** DI-48, DI-241, DI-247: the lessons that can still be recovered, first in the Recuperar view. Hidden when there are none. */
 export function CalendarAbsences(props: CalendarAbsencesProps) {
   const { who, voice, requestPath, blockedReason } = props
   const candidates = useMakeupCandidatesQuery(who)
