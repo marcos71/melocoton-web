@@ -16,14 +16,17 @@ React · TypeScript (strict) · Vite · React Router · TanStack Query · vite-p
 ## Setup
 
 1. `npm install`
-2. Optionally copy `.env.example` to `.env` to point to another API. `VITE_API_URL` defaults to `http://localhost:8080`. No secrets live in this project.
+2. Optionally copy `.env.example` to `.env.local` (or `.env.development.local`) to point `npm run dev` to another API. `VITE_API_URL` defaults to `http://localhost:8080`. No secrets live in this project.
+
+Production builds (`npm run build`) ignore env files: they read `VITE_API_URL` from the process environment and fail if it is missing, is not `https`, points to localhost, an IP or a `.local` host, or has a path or trailing slash (RNF-06, RNF-23).
 
 ## Commands
 
 ```
 npm run dev          # start the app on http://localhost:5173
-npm run build        # type-check and build the PWA into dist/
-npm run preview      # serve dist/ on http://localhost:4173
+npm run build        # type-check and build the PWA into dist/ (production: needs VITE_API_URL in the environment)
+npm run build:check  # same build with a placeholder API URL, to verify it locally
+npm run preview      # serve the existing dist/ on http://localhost:4173 (build first; needs no env var)
 npm run typecheck    # TypeScript only
 npm run lint         # ESLint
 npm test             # Vitest, once
@@ -43,4 +46,25 @@ Requests go through `openapi-fetch`, typed with those paths (`src/api/client.ts`
 
 - Reads are retried once; actions (mutations) are never retried on their own (`src/app/queryClient.ts`).
 - Plain text only: no `dangerouslySetInnerHTML` and no Markdown renderers (RNF-24). ESLint rejects both.
-- Until authentication arrives (iteration 1), the role is picked with a temporary switch shown in development; it drives the bottom tabs of each role.
+- Nothing is written to the console (`no-console` in ESLint) and the build has no source maps (RNF-23).
+- When the API is asleep (free hosting plan), calls wait for a wake-up ping and a notice explains the wait (`src/api/wake.ts`).
+
+## Deploy (Render static site)
+
+`render.yaml` is the Blueprint: one static site that runs `npm ci && npm run build` and publishes `dist/`. `schema.d.ts` is committed, so the build never runs `gen:api`.
+
+- Set `VITE_API_URL` in the Render dashboard to the API origin: `https`, no trailing slash (for example `https://melocoton-api.onrender.com`).
+- The API's `CORS_ALLOWED_ORIGIN` must equal the static site's URL.
+- The Content-Security-Policy lives in a `<meta>` tag generated at build time from `VITE_API_URL` (`config/csp.ts`), so changing the API URL means rebuilding.
+- `render.yaml` also sets the headers: `frame-ancestors 'none'`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy: no-referrer` (set-password links carry a token), `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Strict-Transport-Security`, `Cache-Control: no-cache` on everything and `immutable` on `/assets/*`. A rewrite sends every other path to `/index.html`.
+
+After the first deploy:
+
+```
+curl -I https://<site>/                 # 200, Cache-Control: no-cache, security headers
+curl -I https://<site>/students/1       # 200 serving index.html, no-cache
+curl -I https://<site>/sw.js            # no-cache
+curl -I https://<site>/assets/<file>.js # Cache-Control: public, max-age=31536000, immutable
+```
+
+Then open the app on a phone and check that the browser console has no CSP errors. If the assets come back `no-cache`, it is only a performance issue.
