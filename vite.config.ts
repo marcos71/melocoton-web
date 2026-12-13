@@ -23,7 +23,7 @@ export default defineConfig(({ mode, isPreview }) => {
         // A new version takes over in the background and applies on the next
         // open, so a form is never reloaded halfway.
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg', 'icons/apple-touch-icon-180.png'],
+        includeAssets: ['favicon.png', 'icons/apple-touch-icon-180.png'],
         manifest,
         workbox: {
           // Only the app shell is cached; API calls always go to the network.
