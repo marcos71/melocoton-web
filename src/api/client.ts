@@ -1,11 +1,11 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 import { tokenStore } from '../auth/tokenStore'
+import { API_URL } from './baseUrl'
 import { networkError } from './errors'
 import type { paths } from './schema'
+import { wakeGate } from './wake'
 
 export type ApiClient = ReturnType<typeof createClient<paths>>
-
-export const DEFAULT_API_URL = 'http://localhost:8080'
 
 /** Calls made without a session: they carry no token and a 401 there is not an expired session. */
 const PUBLIC_PATHS = [
@@ -64,6 +64,17 @@ export async function defaultFetch(request: Request): Promise<Response> {
 }
 
 /**
+ * Production fetch: waits for a sleeping API to wake before the call starts its
+ * own timeout, and records any answer as proof the API is awake.
+ */
+export async function wakingFetch(request: Request): Promise<Response> {
+  await wakeGate.ready(request.signal)
+  const response = await defaultFetch(request)
+  wakeGate.markAnswered()
+  return response
+}
+
+/**
  * Typed client for melocoton-api. Paths, parameters and bodies come from the
  * types generated from the contract (`npm run gen:api`).
  */
@@ -76,4 +87,4 @@ export function createApiClient(
   return client
 }
 
-export const apiClient = createApiClient(import.meta.env.VITE_API_URL || DEFAULT_API_URL)
+export const apiClient = createApiClient(API_URL, import.meta.env.PROD ? wakingFetch : defaultFetch)

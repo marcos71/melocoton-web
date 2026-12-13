@@ -1,0 +1,16 @@
+.notice {
+  padding: 0.75rem 1rem;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border-bottom: 2px solid var(--color-border);
+}
+
+.title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.body {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}

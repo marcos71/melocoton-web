@@ -40,6 +40,11 @@ export default tseslint.config(
     },
   },
   {
+    // RNF-23: nothing from the app reaches the browser console.
+    files: ['src/**/*.{ts,tsx}'],
+    rules: { 'no-console': 'error' },
+  },
+  {
     files: ['src/test/**', 'src/**/*.test.{ts,tsx}'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
