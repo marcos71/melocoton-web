@@ -24,3 +24,10 @@ export const withdrawalsKey = ['withdrawals'] as const
 
 /** Common prefix of every make-up query, the student's calendar included. */
 export const makeupsKey = ['makeups'] as const
+
+/**
+ * The student's Inicio read (next lesson, payment standing, piece counts). Make-up writes
+ * (requests, approvals and cancellations of the student's make-up bookings) invalidate it from
+ * their own module, which is why it lives here.
+ */
+export const myHomeKey = ['myHome'] as const

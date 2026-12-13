@@ -11,6 +11,7 @@ import {
   requestBlock,
   type Voice,
 } from '../lib/makeups'
+import type { PaymentStanding } from '../lib/payments'
 import { workshopToday } from '../lib/workshopTime'
 import screenStyles from '../screens/Screen.module.css'
 import styles from './CalendarView.module.css'
@@ -19,7 +20,7 @@ import { QueryError } from './QueryError'
 import { StatusBadge } from './StatusBadge'
 
 export type PaymentSituation = {
-  standing: 'UP_TO_DATE' | 'IN_ARREARS' | null
+  standing: PaymentStanding | null
   owedMonths: readonly string[]
 }
 
@@ -72,7 +73,7 @@ function absenceBlockReason(
   )
 }
 
-/** DI-48, DI-241: the lessons that can still be recovered, above the month. Hidden when there are none. */
+/** DI-48, DI-241, DI-247: the lessons that can still be recovered, first in the Recuperar view. Hidden when there are none. */
 export function CalendarAbsences(props: CalendarAbsencesProps) {
   const { who, voice, requestPath, blockedReason } = props
   const candidates = useMakeupCandidatesQuery(who)

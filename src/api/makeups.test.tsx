@@ -21,6 +21,7 @@ import {
   useMakeupTargetsQuery,
   useRequestMakeup,
 } from './makeups'
+import { myHomeKey } from './queryKeys'
 
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={createTestQueryClient()}>{children}</QueryClientProvider>
@@ -118,6 +119,26 @@ describe('makeups api: paths', () => {
     expect(await requestsTo(fetchFn, 'POST /api/v1/bookings/9/cancel')[0]?.json()).toEqual({
       acceptLateCancellation: true,
     })
+  })
+})
+
+describe('makeups api: refresh', () => {
+  it('DI203_makeupChangeRefreshesTheHome', async () => {
+    stubApi({
+      'POST /api/v1/students/me/bookings/9/cancel': () =>
+        jsonResponse(200, { booking: { id: 9 }, entitlementRestored: true }),
+    })
+    const queryClient = createTestQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useCancelMakeup('me'), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    })
+
+    await act(() => result.current.mutateAsync({ bookingId: 9, acceptLateCancellation: false }))
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: myHomeKey })
   })
 })
 

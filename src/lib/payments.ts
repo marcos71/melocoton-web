@@ -1,10 +1,11 @@
+import type { StudentHome } from '../api/me'
 import { formatLongDate, MONTHS } from './format'
 
 /** Texts and rules of the payment screens (CU-16, CU-17). The PWA never computes Al día / Adeuda (RN-12). */
 
 export type PaymentConcept = 'MONTHLY_FEE' | 'DROP_IN_CLASS'
 export type PaymentMethod = 'CASH' | 'TRANSFER'
-export type PaymentStanding = 'UP_TO_DATE' | 'IN_ARREARS'
+export type PaymentStanding = NonNullable<StudentHome['paymentStanding']>
 export type PrepaymentStatus = 'PREPAID' | 'NOT_PREPAID'
 
 /** The largest amount the API accepts: a 32-bit signed integer (D-50). */

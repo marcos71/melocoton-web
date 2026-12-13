@@ -1,6 +1,14 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { jsonResponse, renderApp, stubApi, stubTeacherHome, TEST_USER_NAME } from '../test/utils'
+import {
+  jsonResponse,
+  renderApp,
+  stubApi,
+  stubStudentHome,
+  stubTeacherHome,
+  TEST_USER_NAME,
+} from '../test/utils'
+import { myProfile } from '../screens/homeFixtures'
 
 async function openMenu() {
   await userEvent.click(await screen.findByRole('button', { name: TEST_USER_NAME }))
@@ -99,7 +107,7 @@ describe('AccountMenu', () => {
   })
 
   it('DI94_aStudentHasNoPendingItemAndNeverAsks', async () => {
-    const fetchFn = stubApi({})
+    const fetchFn = stubStudentHome()
     renderApp({ role: 'STUDENT' })
     await openMenu()
 
@@ -107,5 +115,24 @@ describe('AccountMenu', () => {
     expect(fetchFn.mock.calls.map(([request]) => new URL((request as Request).url).pathname)).not.toContain(
       '/api/v1/pending-items',
     )
+  })
+
+  it('DI231_studentOpensMyProfileFromTheMenu', async () => {
+    stubStudentHome({ 'GET /api/v1/students/me': () => jsonResponse(200, myProfile()) })
+    renderApp({ role: 'STUDENT' })
+    await openMenu()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Mi perfil' }))
+
+    expect(await screen.findByRole('heading', { name: 'Mi perfil', level: 1 })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/home/profile')
+    expect(screen.getByRole('button', { name: TEST_USER_NAME })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it.each(['LEAD_TEACHER', 'ASSISTANT_TEACHER'] as const)('DI231_%sHasNoMyProfile', async (role) => {
+    renderApp({ role })
+    await openMenu()
+
+    expect(screen.queryByRole('link', { name: 'Mi perfil' })).not.toBeInTheDocument()
   })
 })

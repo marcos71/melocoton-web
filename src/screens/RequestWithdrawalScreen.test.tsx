@@ -23,7 +23,7 @@ describe('RequestWithdrawalScreen', () => {
     const pending = within(screen.getByRole('region', { name: 'Mientras esté pendiente' }))
     expect(pending.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Seguís viniendo a tu turno fijo como siempre.',
-      'Podés cancelarla desde Inicio.',
+      'Podés cancelarla desde Mi perfil.',
     ])
     const applied = within(screen.getByRole('region', { name: 'Cuando la docente la aplique' }))
     expect(applied.getAllByRole('listitem')).toHaveLength(5)
@@ -58,7 +58,7 @@ describe('RequestWithdrawalScreen', () => {
     expect(screen.queryByText(/Solo un alumno mensual/)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Baja del taller' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1, name: 'Solicitar baja' })).not.toBeInTheDocument()
-    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'Volver a Inicio' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'Volver a Mi perfil' })).not.toBeInTheDocument()
   })
 
   it('DI188_hasNoCancelLink', async () => {

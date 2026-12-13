@@ -25,7 +25,7 @@ const reasonSchema = z.object({
 
 type ReasonValues = z.infer<typeof reasonSchema>
 
-const WHILE_PENDING = ['Seguís viniendo a tu turno fijo como siempre.', 'Podés cancelarla desde Inicio.']
+const WHILE_PENDING = ['Seguís viniendo a tu turno fijo como siempre.', 'Podés cancelarla desde Mi perfil.']
 
 const WHEN_APPLIED = [
   'Si ya pagaste el mes, la baja se aplica el 1° del mes siguiente y seguís viniendo hasta fin de mes. Si no, se aplica en el momento.',
@@ -43,7 +43,7 @@ export function RequestWithdrawalScreen() {
   const requests = useMyWithdrawalRequestsQuery()
   const request = useRequestWithdrawal()
   const [error, setError] = useState<string | null>(null)
-  useBackTarget({ to: '/home', label: 'Inicio' })
+  useBackTarget({ to: '/home/profile', label: 'Mi perfil' })
   const {
     register,
     handleSubmit,
@@ -54,7 +54,7 @@ export function RequestWithdrawalScreen() {
     setError(null)
     request.mutate(reason, {
       onSuccess: () =>
-        void navigate('/home', {
+        void navigate('/home/profile', {
           replace: true,
           state: {
             notice: {
@@ -65,7 +65,7 @@ export function RequestWithdrawalScreen() {
         }),
       onError: (failure) => {
         if (failure instanceof ApiError && failure.code === 'withdrawal_already_requested') {
-          void navigate('/home', {
+          void navigate('/home/profile', {
             replace: true,
             state: { notice: { kind: 'info', text: 'Ya tenías una solicitud de baja pendiente.' } },
           })
@@ -100,8 +100,8 @@ export function RequestWithdrawalScreen() {
       {requests.data && !requests.data.withdrawalEffectiveDate && !requests.data.canRequest && (
         <>
           <DisabledReason primary label="Solicitar baja" reason={CANNOT_REQUEST_REASON} />
-          <Link className={screenStyles.secondaryButton} to="/home">
-            Volver a Inicio
+          <Link className={screenStyles.secondaryButton} to="/home/profile">
+            Volver a Mi perfil
           </Link>
         </>
       )}

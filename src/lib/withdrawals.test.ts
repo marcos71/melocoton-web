@@ -3,6 +3,7 @@ import type { WithdrawalImpact } from '../api/withdrawals'
 import { busyImpact, withdrawalImpact } from '../screens/withdrawalFixtures'
 import {
   joinSpanish,
+  withdrawalSummaryText,
   lastDayBefore,
   scheduledReason,
   withdrawalConfirmLabel,
@@ -96,5 +97,14 @@ describe('scheduled withdrawal dialog (DI-187, RF-21)', () => {
     expect(withdrawalConfirmLabel(scheduled(), 'y')).toBe('Sí, programar la baja')
     expect(withdrawalConfirmTitle('Lucía', asImpact(busyImpact()), 'x')).toBe('x')
     expect(withdrawalConfirmLabel(asImpact(busyImpact()), 'y')).toBe('y')
+  })
+})
+
+describe('withdrawalSummaryText (DI-246)', () => {
+  it('DI246_summaryTextForPendingAndScheduled', () => {
+    expect(withdrawalSummaryText('2026-12-01', false)).toBe('Baja programada para el 1 de dic de 2026')
+    expect(withdrawalSummaryText('2026-12-01', true)).toBe('Baja programada para el 1 de dic de 2026')
+    expect(withdrawalSummaryText(null, true)).toBe('Pediste la baja. Está pendiente.')
+    expect(withdrawalSummaryText(null, false)).toBeNull()
   })
 })

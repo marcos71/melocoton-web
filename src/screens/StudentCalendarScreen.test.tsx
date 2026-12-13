@@ -60,7 +60,7 @@ describe('StudentCalendarScreen', () => {
 
   it('DI48_teacherRequestLinksToTheStudentsFlow', async () => {
     stubStudentCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5)]) })
-    renderTeacher()
+    renderTeacher('/students/11/calendar?view=recuperar')
 
     expect(await screen.findByRole('link', { name: 'Pedir recuperación' })).toHaveAttribute(
       'href',
@@ -74,7 +74,7 @@ describe('StudentCalendarScreen', () => {
       [STUDENT]: () => jsonResponse(200, { ...luciaProfile, paymentStanding: 'IN_ARREARS', owedMonths: ['2026-10'] }),
       [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
     })
-    renderTeacher()
+    renderTeacher('/students/11/calendar?view=recuperar')
 
     expect(await screen.findByText('Adeuda octubre 2026.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pedir recuperación' })).toHaveAttribute('aria-disabled', 'true')
@@ -85,7 +85,7 @@ describe('StudentCalendarScreen', () => {
       [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
       [PENDING]: () => jsonResponse(200, pendingRequestOf(11)),
     })
-    renderTeacher()
+    renderTeacher('/students/11/calendar?view=recuperar')
 
     expect(await screen.findByText('Ya tiene una solicitud pendiente: resolvela en Pendientes.')).toBeInTheDocument()
   })
@@ -95,7 +95,7 @@ describe('StudentCalendarScreen', () => {
       [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
       [PENDING]: () => jsonResponse(200, pendingRequestOf(12)),
     })
-    renderTeacher()
+    renderTeacher('/students/11/calendar?view=recuperar')
 
     expect(await screen.findByRole('link', { name: 'Pedir recuperación' })).toBeInTheDocument()
   })
@@ -105,7 +105,7 @@ describe('StudentCalendarScreen', () => {
       [STUDENT]: () => jsonResponse(200, { ...luciaProfile, active: false, paymentStanding: null }),
       [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
     })
-    renderTeacher()
+    renderTeacher('/students/11/calendar?view=recuperar')
 
     expect(await screen.findByText('Está inactivo: ves su historial de clases.')).toBeInTheDocument()
     expect(
@@ -113,7 +113,7 @@ describe('StudentCalendarScreen', () => {
         'Está inactivo: no se le piden recuperaciones. Sus ausencias se conservan y su plazo sigue corriendo.',
       ),
     ).toHaveLength(1)
-    expect(screen.getByText(/Se puede pedir hasta el/)).toBeInTheDocument()
+    expect(await screen.findByText(/Se puede pedir hasta el/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Pedir recuperación' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pedir recuperación' })).not.toBeInTheDocument()
   })
@@ -122,10 +122,26 @@ describe('StudentCalendarScreen', () => {
     stubStudentCalendar({
       [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
     })
-    renderTeacher()
+    renderTeacher('/students/11/calendar?view=recuperar')
 
     expect(await screen.findByRole('link', { name: 'Pedir recuperación' })).toBeInTheDocument()
     expect(screen.queryByText('Está inactivo: ves su historial de clases.')).not.toBeInTheDocument()
+  })
+
+  it('DI247_teacherSeesTheControlInTheThirdPerson', async () => {
+    stubStudentCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5)]) })
+    renderTeacher()
+
+    expect(await screen.findByRole('tab', { name: 'Clases' })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Recuperar (1)' }))
+    expect(await screen.findByRole('heading', { name: 'Clases a recuperar' })).toBeInTheDocument()
+  })
+
+  it('DI247_teacherRecuperarWithNothingLeftSaysSoInTheThirdPerson', async () => {
+    stubStudentCalendar({ [ENTITLEMENTS]: () => jsonResponse(200, []) })
+    renderTeacher('/students/11/calendar?view=recuperar')
+
+    expect(await screen.findByText('No tiene clases para recuperar.')).toBeInTheDocument()
   })
 
   it('RF18_teacherCancelsThroughBookingsCancel', async () => {
@@ -196,10 +212,10 @@ describe('StudentCalendarScreen', () => {
           candidate(9, { kind: 'EXCEPTIONAL', lessonDate: '2026-10-15', entitlementMonth: null }),
         ]),
     })
-    renderTeacher()
+    renderTeacher('/students/11/calendar?view=recuperar')
 
     expect(await screen.findByRole('heading', { name: 'Clases a recuperar' })).toBeInTheDocument()
-    expect(screen.getByText('No usa su recuperación de octubre.')).toBeInTheDocument()
+    expect(await screen.findByText('No usa su recuperación de octubre.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Pedir recuperación' })).toHaveAttribute(
       'href',
       '/students/11/makeup?absence=9',

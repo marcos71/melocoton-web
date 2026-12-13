@@ -143,6 +143,24 @@
   background: var(--color-paper);
 }
 
+/* A whole-row link with its destination on the right (Inicio rows). */
+.linkRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--color-ink);
+  text-decoration: none;
+  border: 2px solid var(--color-ink);
+  border-radius: 0.5rem;
+}
+
+.linkRow strong {
+  white-space: nowrap;
+}
+
 .actions {
   display: flex;
   flex-direction: column;

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { onlineManager } from '@tanstack/react-query'
 import { calendarBooking, candidate, cancelled, entitlements, scheduledExceptionalMakeup, scheduledMakeup } from '../test/calendarFixtures'
@@ -105,13 +105,14 @@ describe('CalendarScreen', () => {
     expect(await screen.findByText('Podés pedirla hasta el 29/01/2027')).toBeInTheDocument()
   })
 
-  it('DI48_absencesGoAboveTheMonth', async () => {
+  it('DI247_recuperarViewShowsTheAbsencesThenTheMonthlyRecovery', async () => {
     stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5)]) })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     const absences = await screen.findByRole('heading', { name: 'Clases a recuperar' })
-    const month = await screen.findByRole('heading', { name: 'Clases de noviembre' })
-    expect(absences.compareDocumentPosition(month) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const months = await screen.findByRole('heading', { name: 'Recuperación por mes' })
+    expect(absences.compareDocumentPosition(months) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Clases de noviembre' })).not.toBeInTheDocument()
     const card = screen.getByText('Jue 29 de oct').closest('li') as HTMLElement
     expect(within(card).getByText('Ausente a recuperar')).toBeInTheDocument()
     expect(within(card).getByText('Podés pedirla hasta el 29/01/2027')).toBeInTheDocument()
@@ -121,12 +122,78 @@ describe('CalendarScreen', () => {
     )
   })
 
+  it('DI247_defaultViewIsMisClasesWithTheCount', async () => {
+    stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5)]) })
+    renderCalendar()
+
+    expect(await screen.findByRole('heading', { name: 'Clases de noviembre' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Recuperar (1)' })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tab', { name: 'Mis clases' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('heading', { name: 'Clases a recuperar' })).not.toBeInTheDocument()
+  })
+
+  it('DI247_countSkipsAReservedRecovery', async () => {
+    stubCalendar({
+      [CANDIDATES]: () => jsonResponse(200, [candidate(5), candidate(6, { entitlementStatus: 'RESERVED' })]),
+    })
+    renderCalendar()
+
+    expect(await screen.findByRole('tab', { name: 'Recuperar (1)' })).toBeInTheDocument()
+  })
+
+  it('DI247_tappingRecuperarKeepsTheViewInTheUrl', async () => {
+    stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5)]) })
+    renderCalendar()
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'Recuperar (1)' }))
+
+    expect(await screen.findByRole('heading', { name: 'Clases a recuperar' })).toBeInTheDocument()
+    expect(screen.getByTestId('location').textContent).toMatch(/view=recuperar$/)
+    expect(screen.queryByRole('navigation', { name: 'Mes del calendario' })).not.toBeInTheDocument()
+  })
+
+  it('DI247_switchingViewsKeepsTheMonth', async () => {
+    stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5)]) })
+    renderCalendar('/calendar?month=2026-10')
+
+    expect(await screen.findByRole('heading', { name: 'Clases de octubre' })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Recuperar (1)' }))
+    expect(await screen.findByRole('heading', { name: 'Clases a recuperar' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Mis clases' }))
+
+    expect(await screen.findByRole('heading', { name: 'Clases de octubre' })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/calendar?month=2026-10')
+  })
+
+  it('DI247_controlIsAlwaysShown', async () => {
+    stubCalendar({
+      [CANDIDATES]: () => jsonResponse(200, []),
+      [ENTITLEMENTS]: () => jsonResponse(200, []),
+    })
+    renderCalendar()
+
+    const recover = await screen.findByRole('tab', { name: 'Recuperar' })
+    expect(recover).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tablist', { name: 'Vista del calendario' })).toBeInTheDocument()
+  })
+
+  it('DI247_recuperarWithNothingLeftSaysSo', async () => {
+    stubCalendar({
+      [CANDIDATES]: () => jsonResponse(200, []),
+      [ENTITLEMENTS]: () => jsonResponse(200, []),
+    })
+    renderCalendar('/calendar?view=recuperar')
+
+    expect(await screen.findByText('No tenés clases para recuperar.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Clases a recuperar' })).not.toBeInTheDocument()
+  })
+
   it('DI48_requestIsInactiveWithTheMonthOwed', async () => {
     stubCalendar({
       [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
       [PAYMENTS]: () => jsonResponse(200, inArrears),
     })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     expect(
       await screen.findByText('Adeudás octubre 2026. Cuando la docente registre tu pago vas a poder pedirla.'),
@@ -140,7 +207,7 @@ describe('CalendarScreen', () => {
       [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
       [REQUESTS]: () => jsonResponse(200, [openRequest('COUNTER_PROPOSED')]),
     })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     expect(
       await screen.findByText('Ya tenés una solicitud abierta. Esperá la respuesta o cancelala desde Inicio.'),
@@ -153,14 +220,14 @@ describe('CalendarScreen', () => {
       [CANDIDATES]: () => jsonResponse(200, [candidate(5)]),
       [REQUESTS]: () => jsonResponse(200, [openRequest('REJECTED')]),
     })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     expect(await screen.findByRole('link', { name: 'Pedir recuperación' })).toBeInTheDocument()
   })
 
   it('CP05_absenceRequestableTomorrowIsInactive', async () => {
     stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5, { lessonDate: '2026-11-05', requestableFrom: '2026-11-06' })]) })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     expect(await screen.findByText('La podés pedir desde mañana.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pedir recuperación' })).toHaveAttribute('aria-disabled', 'true')
@@ -168,14 +235,14 @@ describe('CalendarScreen', () => {
 
   it('CP10_aReservedMonthIsInactiveWithItsReason', async () => {
     stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5, { entitlementStatus: 'RESERVED' })]) })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     expect(await screen.findByText('La recuperación de octubre ya está reservada para otra clase.')).toBeInTheDocument()
   })
 
   it('DI48_offlineMakesRequestInactiveWithTheReason', async () => {
     stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [candidate(5)]) })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
     await screen.findByRole('link', { name: 'Pedir recuperación' })
 
     act(() => onlineManager.setOnline(false))
@@ -186,7 +253,7 @@ describe('CalendarScreen', () => {
 
   it('RF13_showsEachMonthEntitlement', async () => {
     stubCalendar()
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     const section = within(await screen.findByRole('region', { name: 'Recuperación por mes' }))
     const rows = await section.findAllByRole('listitem')
@@ -203,7 +270,7 @@ describe('CalendarScreen', () => {
           { entitlementMonth: '2026-11', status: 'RESERVED', recoverableAbsences: 0 },
         ]),
     })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     const section = within(await screen.findByRole('region', { name: 'Recuperación por mes' }))
     expect((await section.findAllByRole('listitem')).map((row) => row.textContent)).toEqual(['Noviembre 2026En curso'])
@@ -214,12 +281,10 @@ describe('CalendarScreen', () => {
       [ENTITLEMENTS]: () =>
         jsonResponse(200, [{ entitlementMonth: '2026-10', status: 'AVAILABLE', recoverableAbsences: 0 }]),
     })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
-    await screen.findByRole('heading', { name: 'Clases de noviembre' })
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Recuperación por mes' })).not.toBeInTheDocument(),
-    )
+    expect(await screen.findByText('No tenés clases para recuperar.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Recuperación por mes' })).not.toBeInTheDocument()
   })
 
   it('RF13_aDropInStudentSeesNoAbsencesNorEntitlements', async () => {
@@ -228,10 +293,9 @@ describe('CalendarScreen', () => {
       [ENTITLEMENTS]: () => jsonResponse(200, []),
       [PAYMENTS]: () => jsonResponse(200, { ...upToDate, enrollmentType: 'DROP_IN', paymentStanding: null }),
     })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
-    await screen.findByRole('heading', { name: 'Clases de noviembre' })
-    await waitFor(() => expect(screen.queryByText('Cargando tus clases a recuperar…')).not.toBeInTheDocument())
+    expect(await screen.findByText('No tenés clases para recuperar.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Clases a recuperar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Recuperación por mes' })).not.toBeInTheDocument()
   })
@@ -300,10 +364,10 @@ describe('CalendarScreen', () => {
 
   it('RF12_aFailedAbsencesReadHasItsOwnError', async () => {
     stubCalendar({ [CANDIDATES]: () => errorResponse(500, 'internal', 'Falló.') })
-    renderCalendar()
+    renderCalendar('/calendar?view=recuperar')
 
     expect(await screen.findByText(/No pudimos cargar tus clases a recuperar/)).toBeInTheDocument()
-    expect(await screen.findByText('Mar 3 · 18:00 a 20:00')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Mis clases' })).toBeInTheDocument()
   })
 
   describe('cancelling a make-up (CU-09, DI-22)', () => {
@@ -547,7 +611,7 @@ describe('CalendarScreen', () => {
 
     it('DI241_anExceptionalCandidateIsACancelledCardThatDoesNotUseTheMonth', async () => {
       stubCalendar({ [CANDIDATES]: () => jsonResponse(200, [exceptional()]) })
-      renderCalendar()
+      renderCalendar('/calendar?view=recuperar')
 
       const card = (await screen.findByText('Jue 15 de oct')).closest('li') as HTMLElement
       expect(within(card).getByText('Cancelada')).toBeInTheDocument()
@@ -564,7 +628,7 @@ describe('CalendarScreen', () => {
       stubCalendar({
         [CANDIDATES]: () => jsonResponse(200, [exceptional({ entitlementStatus: 'RESERVED' })]),
       })
-      renderCalendar()
+      renderCalendar('/calendar?view=recuperar')
 
       const card = (await screen.findByText('Jue 15 de oct')).closest('li') as HTMLElement
       expect(within(card).getByText('La recuperación de esta clase ya está reservada.')).toBeInTheDocument()
@@ -580,7 +644,7 @@ describe('CalendarScreen', () => {
         [CANDIDATES]: () => jsonResponse(200, [exceptional()]),
         [PAYMENTS]: () => jsonResponse(200, inArrears),
       })
-      renderCalendar()
+      renderCalendar('/calendar?view=recuperar')
 
       expect(
         await screen.findByText('Adeudás octubre 2026. Cuando la docente registre tu pago vas a poder pedirla.'),

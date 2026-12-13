@@ -7,6 +7,7 @@ import { MakeupRequestFlow } from '../components/MakeupRequestFlow'
 import { Notice } from '../components/Notice'
 import { QueryError } from '../components/QueryError'
 import { useBackTarget } from '../layout/backTarget'
+import { recoverViewPath } from '../lib/calendarMonth'
 import { formatLessonDate } from '../lib/format'
 import { openRequest, requestStatusLabel } from '../lib/makeups'
 import { useHeadingFocus } from '../lib/useHeadingFocus'
@@ -54,7 +55,7 @@ export function RequestMakeupScreen() {
 
 function Shell({ children }: { children?: ReactNode }) {
   const headingRef = useHeadingFocus()
-  useBackTarget({ to: '/calendar', label: 'Calendario' })
+  useBackTarget({ to: recoverViewPath('/calendar'), label: 'Calendario' })
   return (
     <section className={styles.screen}>
       <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
@@ -102,7 +103,7 @@ function RequestSent({ request }: { request: MakeupRequest }) {
         <Link className={styles.button} to="/home">
           Ver mis solicitudes
         </Link>
-        <Link className={styles.secondaryButton} to="/calendar">
+        <Link className={styles.secondaryButton} to={recoverViewPath('/calendar')}>
           Volver al calendario
         </Link>
       </div>
