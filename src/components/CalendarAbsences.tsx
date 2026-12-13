@@ -11,6 +11,7 @@ import {
   requestBlock,
   type Voice,
 } from '../lib/makeups'
+import type { PaymentStanding } from '../lib/payments'
 import { workshopToday } from '../lib/workshopTime'
 import screenStyles from '../screens/Screen.module.css'
 import styles from './CalendarView.module.css'
@@ -19,7 +20,7 @@ import { QueryError } from './QueryError'
 import { StatusBadge } from './StatusBadge'
 
 export type PaymentSituation = {
-  standing: 'UP_TO_DATE' | 'IN_ARREARS' | null
+  standing: PaymentStanding | null
   owedMonths: readonly string[]
 }
 

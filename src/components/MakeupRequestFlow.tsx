@@ -22,6 +22,7 @@ import {
   type OriginKind,
   type Voice,
 } from '../lib/makeups'
+import type { PaymentStanding } from '../lib/payments'
 import { useNow } from '../lib/useNow'
 import { useOnline } from '../lib/useOnline'
 import { workshopToday } from '../lib/workshopTime'
@@ -38,7 +39,7 @@ type Step = 1 | 2 | 3
 const PAGE_SIZE = 10
 
 export type RequestStanding = {
-  standing: 'UP_TO_DATE' | 'IN_ARREARS' | null
+  standing: PaymentStanding | null
   owedMonths: readonly string[]
 }
 
