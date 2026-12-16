@@ -95,12 +95,15 @@ describe('MyPiecesScreen', () => {
     expect(await screen.findByRole('link', { name: /Bowl 1/ })).toBeInTheDocument()
   })
 
-  it('RF31_doesNotOfferTheIdeasEntry', async () => {
+  it('RF65_offersTheIdeasEntry', async () => {
     stubApi({ [LIST]: () => page([item(1, 'Bowl 1')]) })
     renderList()
 
     await screen.findByRole('link', { name: /Bowl 1/ })
-    expect(screen.queryByText(/Ideas/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Pedir ideas' })).toHaveAttribute(
+      'href',
+      '/pieces/ideas',
+    )
   })
 
   it('RF31_showsTheNoticeLeftByAnotherScreen', async () => {

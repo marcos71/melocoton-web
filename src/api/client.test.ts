@@ -1,8 +1,9 @@
 import { tokenStore } from '../auth/tokenStore'
 import { seedSession, jsonResponse, errorResponse, TEST_TOKEN } from '../test/utils'
-import { REQUEST_TIMEOUT_MS, createApiClient, defaultFetch } from './client'
+import { REQUEST_TIMEOUT_MS, createApiClient, createWakingFetch, defaultFetch, timedFetch } from './client'
 import { ApiError, NETWORK_ERROR, UNEXPECTED_RESPONSE } from './errors'
 import { fetchSession, logIn } from './auth'
+import type { WakeGate } from './wake'
 
 function clientAnswering(answer: (request: Request) => Promise<Response>) {
   const fetchFn = vi.fn(answer)
@@ -90,6 +91,7 @@ function controlTimeout() {
   return { spy, fire }
 }
 
+type FetchFn = (request: Request) => Promise<Response>
 type FetchLike = (request: Request, init?: RequestInit) => Promise<Response>
 
 describe('default fetch', () => {
@@ -176,5 +178,73 @@ describe('default fetch', () => {
 
     expect(error).toMatchObject({ code: UNEXPECTED_RESPONSE })
     expect((error as ApiError).cause).toBeInstanceOf(TypeError)
+  })
+})
+
+function gateWith(ready: WakeGate['ready']): WakeGate {
+  return { ready, markAnswered: vi.fn(), getState: () => 'awake', subscribe: () => () => undefined }
+}
+
+describe('timed fetch and waking fetch', () => {
+  const request = () => new Request('http://api.test/api/v1/x')
+
+  afterEach(() => vi.useRealTimers())
+
+  it('RNF22_timedFetchCutsAtItsTimeout', () => {
+    const spy = vi.spyOn(AbortSignal, 'timeout')
+    vi.stubGlobal('fetch', vi.fn<FetchLike>(() => new Promise<Response>(() => {})))
+
+    void timedFetch(30_000)(request())
+
+    expect(spy).toHaveBeenCalledWith(30_000)
+  })
+
+  it('RNF22_assistantTimeoutStartsAfterWakeUp', async () => {
+    vi.useFakeTimers()
+    const gate = gateWith(() => new Promise<void>((resolve) => setTimeout(resolve, 60_000)))
+    const inner = vi.fn<FetchFn>((req) => timedFetch(30_000)(req))
+    // The inner timer must be the runtime's own; AbortSignal.timeout does not follow fake timers here.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(new DOMException('timed out', 'TimeoutError')), ms)
+      return controller.signal
+    })
+    vi.stubGlobal(
+      'fetch',
+      (_request: Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        }),
+    )
+    const settled = vi.fn()
+    createWakingFetch(gate, inner)(request()).catch(settled)
+
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(inner).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(inner).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(settled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(settled).toHaveBeenCalledTimes(1)
+  })
+
+  it('wakingFetch_rejectsWhenAbortedWhileWaking', async () => {
+    const own = new AbortController()
+    const gate = gateWith(
+      (signal) =>
+        new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason))
+        }),
+    )
+    const inner = vi.fn<FetchFn>()
+    const pending = createWakingFetch(gate, inner)(
+      new Request('http://api.test/api/v1/x', { signal: own.signal }),
+    ).catch((e: unknown) => e)
+
+    own.abort()
+
+    expect(await pending).toMatchObject({ name: 'AbortError' })
+    expect(inner).not.toHaveBeenCalled()
   })
 })

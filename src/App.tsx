@@ -7,8 +7,8 @@ import {
   CALENDAR_PATHS,
   HOME_PATHS,
   MAKEUP_REQUEST_PATHS,
+  MY_PIECE_PATHS,
   PAYMENT_PATHS,
-  PIECE_PATHS,
   SLOT_PATHS,
   STUDENT_PATHS,
   TEACHER_PATHS,
@@ -34,6 +34,7 @@ import { EditSlotScreen } from './screens/EditSlotScreen'
 import { EditStudentScreen } from './screens/EditStudentScreen'
 import { FixedSlotScreen } from './screens/FixedSlotScreen'
 import { HomeScreen } from './screens/HomeScreen'
+import { IdeasScreen } from './screens/IdeasScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { MakeupRequestScreen } from './screens/MakeupRequestScreen'
 import { MyPaymentsScreen } from './screens/MyPaymentsScreen'
@@ -108,7 +109,8 @@ const PAYMENT_SCREENS: Record<(typeof PAYMENT_PATHS)[number], ReactElement> = {
 }
 
 /** The student's own pieces: the same paths the teachers use, with other screens (DI-78). */
-const MY_PIECE_SCREENS: Record<(typeof PIECE_PATHS)[number], ReactElement> = {
+const MY_PIECE_SCREENS: Record<(typeof MY_PIECE_PATHS)[number], ReactElement> = {
+  '/pieces/ideas': <IdeasScreen />,
   '/pieces/new': <NewMyPieceScreen />,
   '/pieces/:id': <MyPieceScreen />,
   '/pieces/:id/edit': <EditMyPieceScreen />,
@@ -259,7 +261,7 @@ function RoleRoutes() {
             <Route key={path} path={path} element={TEACHER_SCREENS[path]} />
           ))}
         {user.role === 'STUDENT'
-          ? PIECE_PATHS.map((path) => (
+          ? MY_PIECE_PATHS.map((path) => (
               <Route key={path} path={path} element={MY_PIECE_SCREENS[path]} />
             ))
           : TEACHER_PIECE_PATHS.map((path) => (

@@ -165,3 +165,8 @@
     justify-content: space-between;
   }
 }
+
+/* The entry to Ideas is a full-width, thumb-sized control under the header. */
+.ideasLink {
+  align-self: stretch;
+}
