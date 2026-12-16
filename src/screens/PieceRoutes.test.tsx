@@ -51,6 +51,7 @@ describe('piece routes', () => {
 
   it.each([
     ['STUDENT', '/pieces/new', 'Nueva pieza'],
+    ['STUDENT', '/pieces/ideas', 'Ideas'],
     ['STUDENT', '/pieces/3', 'Bowl azul'],
     ['STUDENT', '/pieces/3/edit', 'Editar pieza'],
     ['LEAD_TEACHER', '/pieces/3', 'Bowl azul'],
@@ -64,6 +65,22 @@ describe('piece routes', () => {
 
     expect(await screen.findByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(path)
+  })
+
+  it('RF65_myPiecesLinksToIdeasWithAndWithoutPieces', async () => {
+    stubPieceApi()
+    const { unmount } = renderApp({ role: 'STUDENT', path: '/pieces' })
+    expect(
+      await screen.findByRole('link', { name: 'Pedir ideas' }),
+    ).toHaveAttribute('href', '/pieces/ideas')
+    unmount()
+
+    stubApi({
+      'GET /api/v1/students/me/pieces': () => jsonResponse(200, page([])),
+    })
+    renderApp({ role: 'STUDENT', path: '/pieces' })
+    expect(await screen.findByText('Todavía no tenés piezas')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Pedir ideas' })).toBeInTheDocument()
   })
 
   it('CP22_aStudentTypingTheVoidRouteGoesToTheirHome', async () => {

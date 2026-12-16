@@ -65,6 +65,10 @@ export function MyPiecesScreen() {
 
       {notice && <Notice {...notice} onClose={() => setNotice(null)} />}
 
+      <Link className={`${screenStyles.secondaryButton} ${styles.ideasLink}`} to="/pieces/ideas">
+        Pedir ideas
+      </Link>
+
       {pieces.isPending && (
         <div>
           <p role="status">Cargando tus piezas…</p>

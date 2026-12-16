@@ -37,6 +37,9 @@ export const SLOT_PATHS = [
 /** Routes of the Piezas tab beyond the list: the student's own pieces and the teachers' (docs: DI-78). */
 export const PIECE_PATHS = ['/pieces/new', '/pieces/:id', '/pieces/:id/edit'] as const
 
+/** The student's own pieces also reach Ideas (CU-IA1); teachers have no such screen. */
+export const MY_PIECE_PATHS = [...PIECE_PATHS, '/pieces/ideas'] as const
+
 /** The teachers also void pieces (RF-56); a student never reaches that route. */
 export const TEACHER_PIECE_PATHS = [...PIECE_PATHS, '/pieces/:id/void'] as const
 
@@ -84,7 +87,7 @@ export function allowedPaths(role: Role): string[] {
     case 'ASSISTANT_TEACHER':
       return [...tabs, ...TEACHER_PIECE_PATHS, ...TEACHER_PATHS]
     case 'STUDENT':
-      return [...tabs, ...PIECE_PATHS, ...CALENDAR_PATHS, ...HOME_PATHS]
+      return [...tabs, ...MY_PIECE_PATHS, ...CALENDAR_PATHS, ...HOME_PATHS]
   }
 }
 

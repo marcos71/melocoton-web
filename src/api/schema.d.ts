@@ -42,6 +42,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/seed-ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The fixed seed ideas, for inspiration (RF-70) */
+        get: operations["getSeedIdeas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -241,6 +258,26 @@ export interface paths {
          * @description Every scheduled booking with a lesson date on or before the last closed day (today from 23:59, yesterday before) becomes unrecorded. Idempotent: a second run changes nothing.
          */
         post: operations["closeAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/close-interrupted-ai-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the assistant queries that were interrupted (RF-68, RN-21)
+         * @description Every query in progress for more than 2 minutes becomes a provider failure. Idempotent: a second run changes nothing.
+         */
+        post: operations["closeInterruptedAiCalls"];
         delete?: never;
         options?: never;
         head?: never;
@@ -855,6 +892,43 @@ export interface paths {
         };
         /** The student's own data (CU-21 step 4; D-33) */
         get: operations["getMyProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/me/assistant/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the assistant for piece ideas (CU-IA1, RF-65 to RF-69)
+         * @description Answers 200 with the seed ideas and a degradationReason when the model cannot answer (PROVIDER_UNAVAILABLE) or the month's budget is spent (MONTHLY_BUDGET_EXHAUSTED). It can take up to about 26 seconds.
+         */
+        post: operations["requestIdeas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/me/assistant/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The student's use of the assistant this month (RF-68) */
+        get: operations["getAssistantUsage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1619,6 +1693,10 @@ export interface components {
              */
             startTime: string;
         };
+        AssistantLimitDetails: {
+            /** Format: date */
+            renewsOn: string;
+        };
         AssistantTeacherResponse: {
             active: boolean;
             email: string;
@@ -1626,6 +1704,19 @@ export interface components {
             id: number;
             name: string;
             phone: string;
+        };
+        AssistantUsageResponse: {
+            /** @description False when the model is not configured or the month's budget is spent */
+            assistantAvailable: boolean;
+            /** Format: int32 */
+            limit: number;
+            /**
+             * Format: date
+             * @description First day of next month
+             */
+            renewsOn: string;
+            /** Format: int32 */
+            used: number;
         };
         AttendanceResponse: {
             booking: components["schemas"]["BookingResponse"];
@@ -1983,6 +2074,36 @@ export interface components {
             database: "UP" | "DOWN";
             /** @enum {string} */
             status: "UP" | "DOWN";
+        };
+        IdeaResponse: {
+            description: string;
+            /** @enum {string} */
+            technique: "PINCH" | "MOLD" | "COIL" | "SLAB" | "BLOCK";
+            title: string;
+        };
+        IdeasRequest: {
+            /**
+             * Format: int32
+             * @description How many ideas to give
+             * @default 3
+             */
+            count: number | null;
+            /** @description What the student wants; blank or missing means no request */
+            query?: string | null;
+        };
+        IdeasResponse: {
+            /** Format: int64 */
+            callId: number;
+            /** @enum {string|null} */
+            degradationReason?: "PROVIDER_UNAVAILABLE" | "MONTHLY_BUDGET_EXHAUSTED" | null;
+            ideas: components["schemas"]["IdeaResponse"][];
+            /**
+             * Format: int32
+             * @description Queries the student can still make this month
+             */
+            remainingQueriesThisMonth: number;
+            /** @enum {string} */
+            source: "AI" | "SEED";
         };
         InArrearsDetails: {
             owedMonths: string[];
@@ -2724,6 +2845,9 @@ export interface components {
              */
             startTime: string;
         };
+        SeedIdeasResponse: {
+            ideas: components["schemas"]["IdeaResponse"][];
+        };
         SessionResponse: {
             user: components["schemas"]["SessionUserResponse"];
         };
@@ -3382,6 +3506,35 @@ export interface operations {
             };
         };
     };
+    getSeedIdeas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The 20 seed ideas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeedIdeasResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -3825,6 +3978,44 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The run finished; affected is the number of bookings it closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobRunResponse"];
+                };
+            };
+            /** @description not_authenticated: the service token is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description service_busy: the database was busy; the timer runs it again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    closeInterruptedAiCalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run finished; affected is the number of queries it closed */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5812,6 +6003,113 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MyProfileResponse"];
+                };
+            };
+            /** @description too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    requestIdeas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdeasRequest"];
+            };
+        };
+        responses: {
+            /** @description The ideas, from the model (source AI) or the seed list (source SEED) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IdeasResponse"];
+                };
+            };
+            /** @description invalid_query: the text is longer than 300 characters or the count is not between 1 and 5 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden: only a student asks the assistant */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description query_in_progress: the student already has a query being answered. student_inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description monthly_limit_reached: details is AssistantLimitDetails (DI-23); the rejection is recorded. too_many_requests: more than 60 requests in a minute from the same user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description service_busy: the database was busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAssistantUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queries used, the limit, the renewal day and whether the assistant can answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssistantUsageResponse"];
                 };
             };
             /** @description too_many_requests: more than 60 requests in a minute from the same user */

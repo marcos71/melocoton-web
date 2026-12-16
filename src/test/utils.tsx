@@ -76,11 +76,11 @@ export function renderApp({
   if (role) {
     seedSession({ refreshedAt })
     const inner = globalThis.fetch
-    vi.stubGlobal('fetch', (input: Request) => {
+    vi.stubGlobal('fetch', (input: Request, init?: RequestInit) => {
       if (new URL(input.url).pathname === '/api/v1/auth/session') {
         return Promise.resolve(jsonResponse(200, { user: sessionUser(role) }))
       }
-      return inner(input)
+      return inner(input, init)
     })
   }
   return render(
@@ -110,7 +110,8 @@ function LocationProbe() {
   )
 }
 
-export type RouteHandler = (request: Request) => Response | Promise<Response>
+/** `init` is the second argument of fetch: its `signal` lets a stub hang until the call is aborted. */
+export type RouteHandler = (request: Request, init?: RequestInit) => Response | Promise<Response>
 
 /**
  * Stubs fetch with one handler per `METHOD /path` (for example
@@ -118,11 +119,11 @@ export type RouteHandler = (request: Request) => Response | Promise<Response>
  * Install it before `renderApp`.
  */
 export function stubApi(routes: Record<string, RouteHandler>) {
-  const fetchFn = vi.fn(async (input: Request) => {
+  const fetchFn = vi.fn(async (input: Request, init?: RequestInit) => {
     const key = `${input.method} ${new URL(input.url).pathname}`
     const handler = routes[key]
     if (!handler) throw new Error(`Unexpected API call: ${key}`)
-    return handler(input)
+    return handler(input, init)
   })
   vi.stubGlobal('fetch', fetchFn)
   return fetchFn
