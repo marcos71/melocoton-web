@@ -80,7 +80,7 @@
 
 .monthNav {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 0.5rem;
 }
@@ -93,8 +93,9 @@
 
 .monthButton {
   min-height: 2.75rem;
-  padding: 0 0.75rem;
+  padding: 0 0.5rem;
   font: inherit;
+  white-space: nowrap;
   color: var(--color-ink);
   background: var(--color-paper);
   border: 2px solid var(--color-ink);
